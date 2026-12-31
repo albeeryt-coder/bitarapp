@@ -1,0 +1,120 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Non-PII workspace settings for a Bitar Tex warehouse user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "companyName": { "type": "string", "maxLength": 140 },
+        "currency": { "type": "string", "maxLength": 12 },
+        "fiscalYear": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "companyName", "currency", "fiscalYear", "createdAt", "updatedAt"]
+    },
+    "Fabric": {
+      "title": "Fabric",
+      "description": "Base fabric item definition in the warehouse catalog.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "maxLength": 40, "minLength": 1 },
+        "name": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "composition": { "type": "string", "maxLength": 140 },
+        "minStockWeight": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "name", "category", "composition", "minStockWeight", "notes", "createdAt", "updatedAt"]
+    },
+    "FabricColor": {
+      "title": "FabricColor",
+      "description": "Color variant and pricing/costing record linked to a base fabric.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fabricId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "colorName": { "type": "string", "maxLength": 80 },
+        "colorCode": { "type": "string", "maxLength": 40 },
+        "hex": { "type": "string", "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "costPerKg": { "type": "number" },
+        "salePricePerKg": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "fabricId", "colorName", "colorCode", "hex", "costPerKg", "salePricePerKg", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Opening balance, purchase entry, or sales outgoing invoice header.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "maxLength": 60 },
+        "type": { "type": "string", "enum": ["opening", "purchase", "sale"] },
+        "status": { "type": "string", "enum": ["posted", "draft"] },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "time": { "type": "string", "maxLength": 8 },
+        "partyName": { "type": "string", "maxLength": 140 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "totalWeight": { "type": "number" },
+        "totalRolls": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "itemCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "invoiceNumber", "type", "status", "date", "time", "partyName", "notes", "totalWeight", "totalRolls", "totalAmount", "itemCount", "createdAt", "updatedAt"]
+    },
+    "InvoiceItem": {
+      "title": "InvoiceItem",
+      "description": "Line item belonging to an invoice referencing a fabric and color variant.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fabricId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fabricName": { "type": "string", "maxLength": 120 },
+        "fabricCode": { "type": "string", "maxLength": 40 },
+        "colorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "colorName": { "type": "string", "maxLength": 80 },
+        "colorHex": { "type": "string", "maxLength": 7, "pattern": "^#[0-9a-fA-F]{6}$" },
+        "weight": { "type": "number" },
+        "rolls": { "type": "number" },
+        "unitPrice": { "type": "number" },
+        "costPerKg": { "type": "number" },
+        "lineTotal": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "invoiceId", "fabricId", "fabricName", "fabricCode", "colorId", "colorName", "colorHex", "weight", "rolls", "unitPrice", "costPerKg", "lineTotal", "notes", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Per-user non-PII warehouse workspace settings."
+    },
+    "/fabrics/{fabricId}": {
+      "schema": { "$ref": "#/entities/Fabric" },
+      "description": "User-owned base fabric catalog definitions."
+    },
+    "/fabricColors/{colorId}": {
+      "schema": { "$ref": "#/entities/FabricColor" },
+      "description": "User-owned fabric color variants with cost and sale prices per kg."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "User-owned opening, purchase, and sales invoice headers."
+    },
+    "/invoiceItems/{itemId}": {
+      "schema": { "$ref": "#/entities/InvoiceItem" },
+      "description": "User-owned line items linked to an invoice and fabric/color."
+    }
+  }
+}

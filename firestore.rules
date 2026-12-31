@@ -1,0 +1,220 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Shared Hardened Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidHex(hex) {
+      return hex is string && hex.size() == 7 && hex.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidDateString(d) {
+      return d is string && d.size() == 10 && d.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // ---- Entity Validation Blueprints ----
+    function isValidUserWorkspace(data, userId) {
+      return data.keys().hasAll(['userId', 'displayName', 'companyName', 'currency', 'fiscalYear', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'displayName', 'companyName', 'currency', 'fiscalYear', 'createdAt', 'updatedAt'])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 140
+        && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 12
+        && data.fiscalYear is number && data.fiscalYear >= 2000 && data.fiscalYear <= 2100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFabric(data) {
+      return data.keys().hasAll(['ownerId', 'code', 'name', 'category', 'composition', 'minStockWeight', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'code', 'name', 'category', 'composition', 'minStockWeight', 'notes', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 40
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.composition is string && data.composition.size() <= 140
+        && data.minStockWeight is number && data.minStockWeight >= 0 && data.minStockWeight <= 1000000
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFabricColor(data) {
+      return data.keys().hasAll(['ownerId', 'fabricId', 'colorName', 'colorCode', 'hex', 'costPerKg', 'salePricePerKg', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'fabricId', 'colorName', 'colorCode', 'hex', 'costPerKg', 'salePricePerKg', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.fabricId is string && isValidId(data.fabricId)
+        && data.colorName is string && data.colorName.size() >= 1 && data.colorName.size() <= 80
+        && data.colorCode is string && data.colorCode.size() >= 1 && data.colorCode.size() <= 40
+        && isValidHex(data.hex)
+        && data.costPerKg is number && data.costPerKg >= 0 && data.costPerKg <= 10000000
+        && data.salePricePerKg is number && data.salePricePerKg >= 0 && data.salePricePerKg <= 10000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll(['ownerId', 'invoiceNumber', 'type', 'status', 'date', 'time', 'partyName', 'notes', 'totalWeight', 'totalRolls', 'totalAmount', 'itemCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'invoiceNumber', 'type', 'status', 'date', 'time', 'partyName', 'notes', 'totalWeight', 'totalRolls', 'totalAmount', 'itemCount', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 60
+        && data.type in ['opening', 'purchase', 'sale']
+        && data.status in ['posted', 'draft']
+        && isValidDateString(data.date)
+        && data.time is string && data.time.size() >= 1 && data.time.size() <= 8
+        && data.partyName is string && data.partyName.size() >= 1 && data.partyName.size() <= 140
+        && data.notes is string && data.notes.size() <= 500
+        && data.totalWeight is number && data.totalWeight >= 0 && data.totalWeight <= 100000000
+        && data.totalRolls is number && data.totalRolls >= 0 && data.totalRolls <= 10000000
+        && data.totalAmount is number && data.totalAmount >= 0 && data.totalAmount <= 10000000000
+        && data.itemCount is number && data.itemCount >= 0 && data.itemCount <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvoiceItem(data) {
+      return data.keys().hasAll(['ownerId', 'invoiceId', 'fabricId', 'fabricName', 'fabricCode', 'colorId', 'colorName', 'colorHex', 'weight', 'rolls', 'unitPrice', 'costPerKg', 'lineTotal', 'notes', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'invoiceId', 'fabricId', 'fabricName', 'fabricCode', 'colorId', 'colorName', 'colorHex', 'weight', 'rolls', 'unitPrice', 'costPerKg', 'lineTotal', 'notes', 'createdAt'])
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.invoiceId is string && isValidId(data.invoiceId)
+        && data.fabricId is string && isValidId(data.fabricId)
+        && data.fabricName is string && data.fabricName.size() >= 1 && data.fabricName.size() <= 120
+        && data.fabricCode is string && data.fabricCode.size() >= 1 && data.fabricCode.size() <= 40
+        && data.colorId is string && isValidId(data.colorId)
+        && data.colorName is string && data.colorName.size() >= 1 && data.colorName.size() <= 80
+        && isValidHex(data.colorHex)
+        && data.weight is number && data.weight > 0 && data.weight <= 10000000
+        && data.rolls is number && data.rolls >= 0 && data.rolls <= 1000000
+        && data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 10000000
+        && data.costPerKg is number && data.costPerKg >= 0 && data.costPerKg <= 10000000
+        && data.lineTotal is number && data.lineTotal >= 0 && data.lineTotal <= 10000000000
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    // ---- Collection Rules ----
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserWorkspace(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'companyName', 'currency', 'fiscalYear', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /fabrics/{fabricId} {
+      allow get: if isSignedIn() && isValidId(fabricId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(fabricId)
+        && isValidFabric(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(fabricId)
+        && isValidFabric(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'category', 'composition', 'minStockWeight', 'notes', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(fabricId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /fabricColors/{colorId} {
+      allow get: if isSignedIn() && isValidId(colorId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(colorId)
+        && isValidFabricColor(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/fabrics/$(incoming().fabricId))
+        && getAfter(/databases/$(database)/documents/fabrics/$(incoming().fabricId)).data.ownerId == request.auth.uid;
+      allow update: if isVerified()
+        && isValidId(colorId)
+        && isValidFabricColor(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().fabricId == existing().fabricId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['costPerKg', 'salePricePerKg', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['colorName', 'colorCode', 'hex', 'costPerKg', 'salePricePerKg', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidId(colorId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /invoices/{invoiceId} {
+      allow get: if isSignedIn() && isValidId(invoiceId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(invoiceId)
+        && isValidInvoice(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(invoiceId)
+        && isValidInvoice(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().type == existing().type
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['invoiceNumber', 'status', 'date', 'time', 'partyName', 'notes', 'totalWeight', 'totalRolls', 'totalAmount', 'itemCount', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidId(invoiceId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /invoiceItems/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(itemId)
+        && isValidInvoiceItem(incoming())
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/invoices/$(incoming().invoiceId))
+        && getAfter(/databases/$(database)/documents/invoices/$(incoming().invoiceId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(itemId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

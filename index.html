@@ -1,0 +1,1943 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>بيطار تكس - إدارة مخزون الأقمشة</title>
+<meta name="description" content="برنامج محلي يعمل بدون إنترنت وبدون Node.js لإدارة جرد المخازن وفواتير الرصيد الافتتاحي والمشتريات والمبيعات وتكلفة الأقمشة لشركة بيطار تكس لتجارة الأقمشة." />
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --surface: #ffffff;
+    --surface-alt: #f8fafc;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --sidebar: #1b2559;
+    --sidebar-hover: rgba(255,255,255,0.1);
+    --indigo: #3b4cca;
+    --indigo-dark: #2c38a0;
+    --indigo-soft: #eef2ff;
+    --teal: #0d9488;
+    --teal-dark: #0f766e;
+    --teal-soft: #f0fdfa;
+    --amber: #d97706;
+    --amber-dark: #b45309;
+    --amber-soft: #fffbeb;
+    --rose: #e11d48;
+    --rose-dark: #be123c;
+    --rose-soft: #fff1f2;
+    --sky: #0284c7;
+    --sky-soft: #f0f9ff;
+    --radius: 14px;
+    --radius-sm: 10px;
+    --font: "Segoe UI", "Tahoma", "Arial", sans-serif;
+    --mono: "Consolas", "Courier New", monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    direction: rtl;
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select, textarea { font-family: inherit; font-size: inherit; color: inherit; }
+  button { cursor: pointer; border: none; background: none; }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  .num { font-family: var(--mono); font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; display: inline-block; }
+
+  /* Layout */
+  .app-shell { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 268px;
+    background: var(--sidebar);
+    color: #fff;
+    position: fixed;
+    top: 0; right: 0; bottom: 0;
+    display: flex;
+    flex-direction: column;
+    z-index: 40;
+  }
+  .sidebar-brand {
+    padding: 20px 18px;
+    border-bottom: 1px solid rgba(255,255,255,0.12);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-logo {
+    width: 42px; height: 42px;
+    border-radius: 12px;
+    background: #fff;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .brand-title { font-size: 18px; font-weight: 800; line-height: 1.2; }
+  .brand-sub { font-size: 11px; color: #5eead4; font-weight: 600; }
+  .sidebar-nav { flex: 1; overflow-y: auto; padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .nav-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 10px 13px;
+    border-radius: 11px;
+    color: rgba(241,245,249,0.88);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: right;
+    transition: background 140ms ease, color 140ms ease;
+    white-space: nowrap;
+  }
+  .nav-btn:hover { background: var(--sidebar-hover); color: #fff; }
+  .nav-btn.active { background: var(--teal); color: #fff; }
+  .nav-btn svg { width: 17px; height: 17px; flex-shrink: 0; }
+  .sidebar-footer {
+    padding: 14px 18px;
+    border-top: 1px solid rgba(255,255,255,0.12);
+    font-size: 12px;
+  }
+  .sidebar-footer-name { font-weight: 700; color: #fff; }
+  .sidebar-footer-meta { color: rgba(255,255,255,0.62); font-size: 11px; margin-top: 2px; }
+
+  .main-wrap { flex: 1; margin-right: 268px; display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    height: 62px;
+    background: rgba(255,255,255,0.96);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .topbar-right { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .mobile-menu-btn { display: none; padding: 8px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+  .crumb { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .crumb-brand { color: var(--sidebar); }
+  .crumb-sep { color: var(--border-strong); }
+  .clock-bar { display: flex; align-items: center; gap: 12px; font-size: 12.5px; color: #334155; white-space: nowrap; }
+  .clock-sep { color: var(--border-strong); }
+
+  .content { padding: 24px; max-width: 1440px; width: 100%; margin: 0 auto; flex: 1; }
+  .page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 20px; }
+  .page-title { font-size: 24px; font-weight: 800; color: var(--text); line-height: 1.25; }
+  .page-sub { font-size: 13px; color: var(--text-muted); margin-top: 3px; }
+  .page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  /* Cards & Grids */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .card-pad { padding: 20px; }
+  .card-header { padding: 15px 20px; background: var(--surface-alt); border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .card-title { font-size: 15.5px; font-weight: 700; color: var(--text); }
+  .stack { display: flex; flex-direction: column; gap: 20px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+  .grid-5-7 { display: grid; grid-template-columns: 5fr 7fr; gap: 20px; align-items: start; }
+
+  /* Hero Banner */
+  .hero {
+    border-radius: 18px;
+    padding: 28px 30px;
+    color: #fff;
+    background: linear-gradient(125deg, #1b2559 0%, #243b7a 55%, #0f766e 100%);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+  }
+  .hero-swatches {
+    position: absolute; left: -30px; top: -30px;
+    width: 260px; height: 260px;
+    opacity: 0.16;
+    pointer-events: none;
+  }
+  .hero-body { position: relative; max-width: 660px; display: flex; flex-direction: column; gap: 10px; }
+  .hero-clock { font-size: 13.5px; color: #fde68a; font-weight: 600; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .hero-title { font-size: 27px; font-weight: 800; line-height: 1.3; }
+  .hero-desc { font-size: 14px; color: rgba(241,245,249,0.9); max-width: 560px; }
+  .hero-actions { position: relative; display: flex; flex-wrap: wrap; gap: 10px; }
+
+  /* KPI Cards */
+  .kpi { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .kpi-label { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+  .kpi-value { font-size: 22px; font-weight: 800; margin-top: 4px; color: var(--text); }
+  .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 3px; }
+  .kpi-icon { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .bg-indigo-soft { background: var(--indigo-soft); color: var(--indigo); }
+  .bg-teal-soft { background: var(--teal-soft); color: var(--teal-dark); }
+  .bg-rose-soft { background: var(--rose-soft); color: var(--rose-dark); }
+  .bg-amber-soft { background: var(--amber-soft); color: var(--amber-dark); }
+  .bg-sky-soft { background: var(--sky-soft); color: var(--sky); }
+  .text-indigo { color: var(--indigo); }
+  .text-teal { color: var(--teal-dark); }
+  .text-rose { color: var(--rose-dark); }
+  .text-amber { color: var(--amber-dark); }
+  .text-sky { color: var(--sky); }
+  .text-muted { color: var(--text-muted); }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 9px 16px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    transition: background 140ms ease, transform 100ms ease;
+    white-space: nowrap;
+  }
+  .btn:active { transform: translateY(1px); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 8px; }
+  .btn-icon { padding: 7px; border-radius: 8px; color: #475569; }
+  .btn-icon:hover { background: #e2e8f0; color: #0f172a; }
+  .btn-icon.danger:hover { background: var(--rose-soft); color: var(--rose-dark); }
+  .btn-icon.warn:hover { background: var(--amber-soft); color: var(--amber-dark); }
+  .btn-icon.info:hover { background: var(--indigo-soft); color: var(--indigo); }
+  .btn-primary { background: var(--indigo); color: #fff; }
+  .btn-primary:hover { background: var(--indigo-dark); }
+  .btn-navy { background: var(--sidebar); color: #fff; }
+  .btn-navy:hover { background: #141c47; }
+  .btn-teal { background: var(--teal); color: #fff; }
+  .btn-teal:hover { background: var(--teal-dark); }
+  .btn-amber { background: var(--amber); color: #fff; }
+  .btn-amber:hover { background: var(--amber-dark); }
+  .btn-rose { background: var(--rose); color: #fff; }
+  .btn-rose:hover { background: var(--rose-dark); }
+  .btn-white { background: #fff; color: var(--sidebar); border: 1px solid var(--border); }
+  .btn-white:hover { background: var(--surface-alt); }
+  .btn-soft { background: var(--indigo-soft); color: var(--sidebar); }
+  .btn-soft:hover { background: #e0e7ff; }
+  .btn-outline { background: #fff; color: #334155; border: 1px solid var(--border-strong); }
+  .btn-outline:hover { background: #f1f5f9; }
+  .btn-danger-soft { background: var(--rose-soft); color: var(--rose-dark); border: 1px solid #fecdd3; }
+  .btn-danger-soft:hover { background: #ffe4e6; }
+  .btn-amber-soft { background: var(--amber-soft); color: #92400e; border: 1px solid #fde68a; }
+  .btn-amber-soft:hover { background: #fef3c7; }
+
+  /* Forms */
+  .field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+  .field label { font-weight: 700; color: #334155; }
+  .input, .select, .textarea {
+    width: 100%;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: #fff;
+    font-size: 13.5px;
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+  }
+  .input:focus, .select:focus, .textarea:focus {
+    outline: none;
+    border-color: var(--indigo);
+    box-shadow: 0 0 0 3px rgba(59,76,202,0.14);
+  }
+  .textarea { resize: vertical; min-height: 62px; }
+  .toolbar { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .search-input { max-width: 340px; min-width: 220px; flex: 1; }
+  .seg-group { display: inline-flex; background: #f1f5f9; padding: 4px; border-radius: 10px; gap: 2px; flex-wrap: wrap; }
+  .seg-btn { padding: 6px 13px; border-radius: 7px; font-size: 12px; font-weight: 700; color: #475569; white-space: nowrap; }
+  .seg-btn.active { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(15,23,42,0.08); }
+  .cat-btn { padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; background: #f1f5f9; color: #475569; white-space: nowrap; }
+  .cat-btn.active { background: var(--sidebar); color: #fff; }
+
+  /* Tables */
+  .table-wrap { width: 100%; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  thead th {
+    background: var(--surface-alt);
+    border-bottom: 1px solid var(--border);
+    padding: 11px 13px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #475569;
+    text-align: right;
+    white-space: nowrap;
+  }
+  th.num-col, td.num-col { text-align: left; }
+  th.center-col, td.center-col { text-align: center; }
+  tbody td { padding: 11px 13px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+  tbody tr:hover { background: #f8fafc; }
+  tbody tr.clickable { cursor: pointer; }
+  tbody tr.row-warn { background: #fff1f2; }
+  tfoot td { background: #0f172a; color: #fff; padding: 12px 13px; font-weight: 700; font-size: 13px; }
+  .col-highlight { background: rgba(238,242,255,0.55); }
+  .swatch { width: 16px; height: 16px; border-radius: 50%; border: 1px solid rgba(15,23,42,0.22); display: inline-block; flex-shrink: 0; vertical-align: middle; }
+  .swatch-lg { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #cbd5e1; flex-shrink: 0; }
+  .inline-color { display: inline-flex; align-items: center; gap: 8px; }
+  .empty-state { padding: 44px 20px; text-align: center; color: var(--text-muted); font-size: 14px; }
+  .empty-state h3 { color: #334155; font-size: 16px; margin-bottom: 6px; }
+  .alert-box { padding: 12px 14px; border-radius: 10px; font-size: 13px; border: 1px solid #fecdd3; background: var(--rose-soft); color: #9f1239; white-space: pre-line; }
+  .info-banner { background: #fff; border: 1px solid #c7d2fe; border-radius: var(--radius); padding: 18px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+
+  /* Quick Swatch Picker */
+  .swatch-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .swatch-pick { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #cbd5e1; transition: transform 120ms ease; }
+  .swatch-pick.selected { border-color: var(--sidebar); transform: scale(1.16); box-shadow: 0 0 0 2px #fff inset; }
+
+  /* Calculator */
+  .calc-screen { background: var(--sidebar); color: #fff; padding: 20px 22px; }
+  .calc-expr { font-family: var(--mono); font-size: 13px; color: rgba(255,255,255,0.68); text-align: right; min-height: 20px; direction: ltr; word-break: break-all; }
+  .calc-display { font-family: var(--mono); font-size: 36px; font-weight: 700; text-align: right; direction: ltr; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; }
+  .calc-mem { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; padding: 10px 14px; background: var(--surface-alt); border-bottom: 1px solid var(--border); }
+  .calc-mem button { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 7px 0; font-weight: 700; font-size: 12px; }
+  .calc-mem button:hover { background: #e2e8f0; }
+  .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; padding: 16px; }
+  .calc-key {
+    height: 54px; border-radius: 12px;
+    font-size: 18px; font-weight: 700;
+    font-family: var(--mono);
+    background: #f1f5f9; color: var(--text);
+  }
+  .calc-key:hover { background: #e2e8f0; }
+  .calc-key.op { background: var(--indigo-soft); color: var(--sidebar); }
+  .calc-key.op:hover { background: #e0e7ff; }
+  .calc-key.clr { background: var(--rose-soft); color: var(--rose-dark); }
+  .calc-key.eq { background: var(--teal); color: #fff; }
+  .calc-key.eq:hover { background: var(--teal-dark); }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 60;
+    background: rgba(15,23,42,0.5);
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px; overflow-y: auto;
+  }
+  .modal { background: #fff; border: 1px solid var(--border); border-radius: 16px; width: 100%; max-width: 560px; overflow: hidden; box-shadow: 0 20px 45px rgba(15,23,42,0.18); }
+  .modal.wide { max-width: 820px; }
+  .modal.narrow { max-width: 340px; }
+  .modal-head { padding: 14px 20px; background: var(--surface-alt); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .modal-body { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+  .modal-foot { padding: 14px 20px; background: var(--surface-alt); border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+  /* Toasts */
+  .toast-wrap { position: fixed; bottom: 20px; left: 20px; z-index: 80; display: flex; flex-direction: column; gap: 8px; max-width: 360px; pointer-events: none; }
+  .toast { pointer-events: auto; padding: 12px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; color: #fff; box-shadow: 0 12px 28px rgba(15,23,42,0.22); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .toast.ok { background: #064e3b; border: 1px solid #047857; }
+  .toast.err { background: #881337; border: 1px solid #be123c; }
+
+  /* Charts */
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; font-size: 12px; color: #475569; margin-top: 8px; }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+
+  /* Mobile Drawer */
+  .drawer-backdrop { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.5); z-index: 55; }
+  .drawer-backdrop.open { display: block; }
+
+  /* Print Styles */
+  .print-only { display: none; }
+  @media print {
+    @page { size: A4; margin: 12mm; }
+    body { background: #fff !important; }
+    .no-print, .sidebar, .topbar, .toast-wrap { display: none !important; }
+    .print-only { display: block !important; }
+    .main-wrap { margin-right: 0 !important; }
+    .content { padding: 0 !important; max-width: none !important; }
+    .card, .modal { border: 1px solid #cbd5e1 !important; box-shadow: none !important; border-radius: 0 !important; }
+    .modal-backdrop { position: static !important; background: none !important; padding: 0 !important; }
+  }
+
+  /* Responsive */
+  @media (max-width: 1180px) {
+    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-2-1, .grid-5-7 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 960px) {
+    .sidebar { transform: translateX(100%); transition: transform 180ms ease; }
+    .sidebar.open { transform: translateX(0); }
+    .main-wrap { margin-right: 0; }
+    .mobile-menu-btn { display: inline-flex; }
+    .clock-bar { display: none; }
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    .grid-4 { grid-template-columns: 1fr; }
+    .content { padding: 14px; }
+    .hero { padding: 20px; }
+    .hero-title { font-size: 21px; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <div id="drawerBackdrop" class="drawer-backdrop no-print" onclick="closeMobileMenu()"></div>
+
+  <aside id="sidebar" class="sidebar no-print">
+    <div class="sidebar-brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 64 64" fill="none">
+          <path d="M32 6L58 32L32 58L6 32L32 6Z" stroke="#1B2559" stroke-width="5" stroke-linejoin="round"/>
+          <path d="M32 16L48 32L32 48L16 32L32 16Z" stroke="#0D9488" stroke-width="4.5" stroke-linejoin="round"/>
+          <path d="M32 25L39 32L32 39L25 32L32 25Z" fill="#D97706"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">بيطار تكس</div>
+        <div class="brand-sub">إدارة مخزون الأقمشة</div>
+      </div>
+    </div>
+    <nav id="sidebarNav" class="sidebar-nav"></nav>
+    <div class="sidebar-footer">
+      <div id="footerUserName" class="sidebar-footer-name">أمين المستودع</div>
+      <div id="footerMeta" class="sidebar-footer-meta">حفظ محلي على الكمبيوتر بدون إنترنت</div>
+    </div>
+  </aside>
+
+  <div class="main-wrap">
+    <header class="topbar no-print">
+      <div class="topbar-right">
+        <button class="mobile-menu-btn" onclick="openMobileMenu()" aria-label="فتح القائمة">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+        <div class="crumb">
+          <span class="crumb-brand">بيطار تكس</span>
+          <span class="crumb-sep">/</span>
+          <span id="crumbPage">لوحة التحكم الرئيسية</span>
+        </div>
+      </div>
+      <div id="topbarClock" class="clock-bar"></div>
+      <button class="btn btn-soft btn-sm" onclick="openQuickCalc()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h4"/></svg>
+        حاسبة سريعة
+      </button>
+    </header>
+
+    <main id="mainContent" class="content"></main>
+  </div>
+</div>
+
+<div id="modalRoot"></div>
+<div id="toastRoot" class="toast-wrap no-print"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var STORAGE_KEY = 'bitartex_local_db_v1';
+  var LOCAL_OWNER = 'local_device';
+  var CATEGORIES = ['قطنيات','كتان','حرير','جيرسي','شيفون','مخمل','بوليستر','صوف','كريب','دنيم','أقمشة مفروشات','أخرى'];
+  var CURRENCIES = [
+    { code: '$', label: 'دولار أمريكي ($)' },
+    { code: 'ل.س', label: 'ليرة سورية (ل.س)' },
+    { code: 'ر.س', label: 'ريال سعودي (ر.س)' },
+    { code: 'د.إ', label: 'درهم إماراتي (د.إ)' },
+    { code: 'ج.م', label: 'جنيه مصري (ج.م)' },
+    { code: '€', label: 'يورو (€)' }
+  ];
+  var MONTHS = ['كانون الثاني (1)','شباط (2)','آذار (3)','نيسان (4)','أيار (5)','حزيران (6)','تموز (7)','آب (8)','أيلول (9)','تشرين الأول (10)','تشرين الثاني (11)','كانون الأول (12)'];
+  var QUICK_SWATCHES = ['#1E3A8A','#0D9488','#D97706','#9F1239','#0F172A','#F1EFEA','#475569','#15803D','#7E22CE','#BE123C','#B45309','#0284C7'];
+  var PIE_COLORS = ['#3B4CCA','#0D9488','#D97706','#E11D48','#0284C7','#7C3AED','#059669','#475569'];
+
+  var ICONS = {
+    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5.5v-6h-5v6H4a1 1 0 01-1-1z"/></svg>',
+    palette: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".8"/><circle cx="17.5" cy="10.5" r=".8"/><circle cx="8.5" cy="7.5" r=".8"/><circle cx="6.5" cy="12.5" r=".8"/><path d="M12 2a10 10 0 100 20 2 2 0 002-2v-.5a2 2 0 012-2h1.5a4.5 4.5 0 004.5-4.5C22 6.6 17.5 2 12 2z"/></svg>',
+    opening: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>',
+    purchase: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 7L7 17M17 17H7V7"/></svg>',
+    sale: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17L17 7M7 7h10v10"/></svg>',
+    inventory: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.3 7.5L12 12.5l8.7-5M12 22V12.5"/></svg>',
+    valuation: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7H4a2 2 0 00-2 2v9a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/><circle cx="16.5" cy="13.5" r="1"/></svg>',
+    ledger: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>',
+    reports: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>',
+    backup: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/></svg>',
+    calc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><path d="M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h4"/></svg>',
+    edit: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>',
+    trash: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>',
+    print: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
+    plus: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>',
+    dl: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>'
+  };
+
+  var NAV_ITEMS = [
+    { id: 'dashboard', label: 'لوحة التحكم الرئيسية', icon: 'home' },
+    { id: 'catalog', label: 'تعريف الأصناف والألوان', icon: 'palette' },
+    { id: 'opening', label: 'فواتير الرصيد الافتتاحي', icon: 'opening' },
+    { id: 'purchases', label: 'فواتير إدخال المشتريات', icon: 'purchase' },
+    { id: 'sales', label: 'فواتير البيع والإخراج', icon: 'sale' },
+    { id: 'inventory', label: 'جرد المخزن اللحظي', icon: 'inventory' },
+    { id: 'valuation', label: 'التكلفة وقيمة المخزون', icon: 'valuation' },
+    { id: 'ledger', label: 'كشف حركة الصنف واللون', icon: 'ledger' },
+    { id: 'reports', label: 'التقارير الشهرية', icon: 'reports' },
+    { id: 'backup', label: 'النسخ الاحتياطي والاستعادة', icon: 'backup' },
+    { id: 'calculator', label: 'الآلة الحاسبة', icon: 'calc' }
+  ];
+
+  /* ---- State ---- */
+  var state = {
+    db: loadDb(),
+    page: 'dashboard',
+    catalogSearch: '',
+    catalogCat: 'الكل',
+    invSearch: '',
+    invStatus: 'all',
+    invEditor: null, // { type, existingId, invoiceNumber, date, time, partyName, notes, rows:[], error }
+    stockSearch: '',
+    stockCat: 'الكل',
+    stockStatus: 'all',
+    valSearch: '',
+    valEditId: null,
+    ledgerFabricId: '',
+    ledgerColorId: '',
+    ledgerFrom: '',
+    ledgerTo: '',
+    reportYear: null,
+    calcExpr: '',
+    calcDisplay: '0',
+    calcMemory: 0,
+    calcHistory: [],
+    fcWeight: '',
+    fcPrice: '',
+    fcRolls: '',
+    fcCost: '',
+    fcMargin: '25',
+    quickExpr: '',
+    quickDisplay: '0'
+  };
+
+  /* ---- Helpers ---- */
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+  function round2(n) { return Math.round((isFinite(n) ? Number(n) : 0) * 100) / 100; }
+  function fmtNum(n, d) {
+    var dec = d == null ? 2 : d;
+    var safe = isFinite(Number(n)) ? Number(n) : 0;
+    return safe.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+  }
+  function fmtInt(n) { return Math.round(isFinite(Number(n)) ? Number(n) : 0).toLocaleString('en-US'); }
+  function fmtMoney(n) { return fmtNum(n, 2) + ' ' + state.db.workspace.currency; }
+  function safeHex(h) { return /^#[0-9a-fA-F]{6}$/.test(h || '') ? h : '#3B4CCA'; }
+  function makeId(p) { return p + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8); }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function nowTimeStr() {
+    var d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  function typeLabel(t) {
+    return t === 'opening' ? 'رصيد افتتاحي' : t === 'purchase' ? 'إدخال مشتريات' : 'بيع وإخراج';
+  }
+  function nextInvNumber(type) {
+    var prefix = type === 'opening' ? 'OPN' : type === 'purchase' ? 'PUR' : 'SAL';
+    var yr = state.db.workspace.fiscalYear || new Date().getFullYear();
+    var max = 0;
+    state.db.invoices.forEach(function (inv) {
+      if (inv.type !== type) return;
+      var m = String(inv.invoiceNumber || '').match(/(\d+)$/);
+      if (m) { var n = parseInt(m[1], 10); if (n > max) max = n; }
+    });
+    return prefix + '-' + yr + '-' + String(max + 1).padStart(3, '0');
+  }
+
+  /* ---- Local Storage DB ---- */
+  function defaultDb() {
+    return {
+      version: 1,
+      workspace: {
+        userId: LOCAL_OWNER,
+        displayName: 'أمين المستودع',
+        companyName: 'بيطار تكس لتجارة الأقمشة',
+        currency: '$',
+        fiscalYear: new Date().getFullYear()
+      },
+      fabrics: [],
+      fabricColors: [],
+      invoices: [],
+      invoiceItems: []
+    };
+  }
+  function loadDb() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultDb();
+      var p = JSON.parse(raw);
+      return {
+        version: 1,
+        workspace: Object.assign(defaultDb().workspace, p.workspace || {}),
+        fabrics: Array.isArray(p.fabrics) ? p.fabrics : [],
+        fabricColors: Array.isArray(p.fabricColors) ? p.fabricColors : [],
+        invoices: Array.isArray(p.invoices) ? p.invoices : [],
+        invoiceItems: Array.isArray(p.invoiceItems) ? p.invoiceItems : []
+      };
+    } catch (e) {
+      return defaultDb();
+    }
+  }
+  function saveDb() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state.db));
+      return true;
+    } catch (e) {
+      toast('تعذّر الحفظ في ذاكرة المتصفح. يرجى تنزيل نسخة احتياطية JSON.', 'err');
+      return false;
+    }
+  }
+
+  /* ---- Toast ---- */
+  function toast(text, type) {
+    var root = document.getElementById('toastRoot');
+    var el = document.createElement('div');
+    el.className = 'toast ' + (type === 'err' ? 'err' : 'ok');
+    el.innerHTML = '<span>' + esc(text) + '</span><button style="color:#fff;font-size:16px;padding:0 4px" onclick="this.parentNode.remove()">×</button>';
+    root.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.remove(); }, 3400);
+  }
+
+  /* ---- CSV Export ---- */
+  function exportCsv(filename, headers, rows) {
+    var escCell = function (c) {
+      var s = String(c == null ? '' : c);
+      if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+      return s;
+    };
+    var csv = '\uFEFF' + [headers.map(escCell).join(',')].concat(rows.map(function (r) { return r.map(escCell).join(','); })).join('\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    toast('تم تصدير ملف CSV بنجاح.');
+  }
+
+  /* ---- Calculations Engine ---- */
+  function computeStockRows() {
+    var fabMap = {};
+    state.db.fabrics.forEach(function (f) { fabMap[f.id] = f; });
+    var invMap = {};
+    state.db.invoices.forEach(function (i) { invMap[i.id] = i; });
+    var rowMap = {};
+    var pW = {}, pV = {};
+
+    state.db.fabricColors.forEach(function (c) {
+      var f = fabMap[c.fabricId];
+      if (!f) return;
+      rowMap[c.id] = {
+        colorId: c.id, fabricId: f.id, fabricCode: f.code, fabricName: f.name,
+        category: f.category, composition: f.composition || '', minStockWeight: Number(f.minStockWeight) || 0,
+        colorName: c.colorName, colorCode: c.colorCode, hex: safeHex(c.hex),
+        costPerKg: Number(c.costPerKg) || 0, salePricePerKg: Number(c.salePricePerKg) || 0,
+        openingWeight: 0, openingRolls: 0, purchasedWeight: 0, purchasedRolls: 0,
+        soldWeight: 0, soldRolls: 0, currentWeight: 0, currentRolls: 0,
+        avgRollWeight: 0, stockValueAtCost: 0, stockValueAtSale: 0, weightedAvgCost: Number(c.costPerKg) || 0,
+        status: 'out'
+      };
+    });
+
+    state.db.invoiceItems.forEach(function (it) {
+      var inv = invMap[it.invoiceId];
+      if (!inv || inv.status !== 'posted') return;
+      var r = rowMap[it.colorId];
+      if (!r) return;
+      var w = Number(it.weight) || 0;
+      var rl = Number(it.rolls) || 0;
+      var up = Number(it.unitPrice) || 0;
+      if (inv.type === 'opening') {
+        r.openingWeight = round2(r.openingWeight + w); r.openingRolls += rl;
+        pW[it.colorId] = (pW[it.colorId] || 0) + w;
+        pV[it.colorId] = (pV[it.colorId] || 0) + w * up;
+      } else if (inv.type === 'purchase') {
+        r.purchasedWeight = round2(r.purchasedWeight + w); r.purchasedRolls += rl;
+        pW[it.colorId] = (pW[it.colorId] || 0) + w;
+        pV[it.colorId] = (pV[it.colorId] || 0) + w * up;
+      } else if (inv.type === 'sale') {
+        r.soldWeight = round2(r.soldWeight + w); r.soldRolls += rl;
+      }
+    });
+
+    var out = Object.keys(rowMap).map(function (k) {
+      var r = rowMap[k];
+      r.currentWeight = round2(r.openingWeight + r.purchasedWeight - r.soldWeight);
+      r.currentRolls = r.openingRolls + r.purchasedRolls - r.soldRolls;
+      r.avgRollWeight = r.currentRolls > 0 ? round2(r.currentWeight / r.currentRolls) : 0;
+      r.weightedAvgCost = (pW[k] || 0) > 0 ? round2((pV[k] || 0) / pW[k]) : r.costPerKg;
+      var eff = Math.max(0, r.currentWeight);
+      r.stockValueAtCost = round2(eff * r.costPerKg);
+      r.stockValueAtSale = round2(eff * r.salePricePerKg);
+      r.status = r.currentWeight <= 0 ? 'out' : (r.minStockWeight > 0 && r.currentWeight <= r.minStockWeight ? 'low' : 'ok');
+      return r;
+    });
+
+    out.sort(function (a, b) {
+      var c = a.fabricName.localeCompare(b.fabricName, 'ar');
+      return c !== 0 ? c : a.colorName.localeCompare(b.colorName, 'ar');
+    });
+    return out;
+  }
+
+  function computeLedger(colorId, fromDate, toDate) {
+    var invMap = {};
+    state.db.invoices.forEach(function (i) { invMap[i.id] = i; });
+    var order = { opening: 0, purchase: 1, sale: 2 };
+    var list = state.db.invoiceItems
+      .filter(function (it) { return it.colorId === colorId && invMap[it.invoiceId] && invMap[it.invoiceId].status === 'posted'; })
+      .map(function (it) { return { item: it, inv: invMap[it.invoiceId] }; });
+
+    list.sort(function (a, b) {
+      if (a.inv.date !== b.inv.date) return a.inv.date.localeCompare(b.inv.date);
+      if (order[a.inv.type] !== order[b.inv.type]) return order[a.inv.type] - order[b.inv.type];
+      return String(a.inv.time).localeCompare(String(b.inv.time));
+    });
+
+    var rw = 0, rr = 0, pw = 0, pr = 0, inW = 0, outW = 0, inR = 0, outR = 0;
+    var entries = [];
+    list.forEach(function (x) {
+      var isIn = x.inv.type === 'opening' || x.inv.type === 'purchase';
+      var w = Number(x.item.weight) || 0;
+      var rl = Number(x.item.rolls) || 0;
+      if (fromDate && x.inv.date < fromDate) {
+        rw = round2(rw + (isIn ? w : -w)); rr += isIn ? rl : -rl; pw = rw; pr = rr; return;
+      }
+      if (toDate && x.inv.date > toDate) return;
+      rw = round2(rw + (isIn ? w : -w)); rr += isIn ? rl : -rl;
+      if (isIn) { inW = round2(inW + w); inR += rl; } else { outW = round2(outW + w); outR += rl; }
+      entries.push({
+        date: x.inv.date, time: x.inv.time, invoiceNumber: x.inv.invoiceNumber, type: x.inv.type,
+        partyName: x.inv.partyName, notes: x.item.notes || x.inv.notes || '',
+        inWeight: isIn ? w : 0, inRolls: isIn ? rl : 0, outWeight: isIn ? 0 : w, outRolls: isIn ? 0 : rl,
+        unitPrice: Number(x.item.unitPrice) || 0, lineTotal: Number(x.item.lineTotal) || 0,
+        balanceWeight: rw, balanceRolls: rr
+      });
+    });
+    return { entries: entries, priorWeight: pw, priorRolls: pr, totalInWeight: inW, totalOutWeight: outW, totalInRolls: inR, totalOutRolls: outR, closingWeight: rw, closingRolls: rr };
+  }
+
+  function computeMonthly(year) {
+    var yrStr = String(year) + '-';
+    var stats = MONTHS.map(function (label, i) {
+      return { month: i + 1, label: label, openingWeight: 0, openingAmount: 0, purchaseWeight: 0, purchaseAmount: 0, saleWeight: 0, saleAmount: 0, cogsAmount: 0, grossProfit: 0, invoiceCount: 0 };
+    });
+    var invMap = {};
+    state.db.invoices.forEach(function (inv) {
+      if (inv.status !== 'posted' || String(inv.date).indexOf(yrStr) !== 0) return;
+      var m = parseInt(String(inv.date).slice(5, 7), 10);
+      if (m < 1 || m > 12) return;
+      invMap[inv.id] = inv;
+      var s = stats[m - 1];
+      s.invoiceCount += 1;
+      if (inv.type === 'opening') { s.openingWeight = round2(s.openingWeight + inv.totalWeight); s.openingAmount = round2(s.openingAmount + inv.totalAmount); }
+      else if (inv.type === 'purchase') { s.purchaseWeight = round2(s.purchaseWeight + inv.totalWeight); s.purchaseAmount = round2(s.purchaseAmount + inv.totalAmount); }
+      else if (inv.type === 'sale') { s.saleWeight = round2(s.saleWeight + inv.totalWeight); s.saleAmount = round2(s.saleAmount + inv.totalAmount); }
+    });
+    state.db.invoiceItems.forEach(function (it) {
+      var inv = invMap[it.invoiceId];
+      if (!inv || inv.type !== 'sale') return;
+      var m = parseInt(String(inv.date).slice(5, 7), 10);
+      if (m < 1 || m > 12) return;
+      stats[m - 1].cogsAmount = round2(stats[m - 1].cogsAmount + (Number(it.weight) || 0) * (Number(it.costPerKg) || 0));
+    });
+    stats.forEach(function (s) { s.grossProfit = round2(s.saleAmount - s.cogsAmount); });
+    return stats;
+  }
+
+  /* ---- SVG Charts (100% Offline) ---- */
+  function svgBarChart(labels, seriesList, height) {
+    var h = height || 240;
+    var w = 720, padL = 56, padR = 16, padT = 18, padB = 34;
+    var plotW = w - padL - padR, plotH = h - padT - padB;
+    var maxVal = 0;
+    seriesList.forEach(function (s) { s.values.forEach(function (v) { if (v > maxVal) maxVal = v; }); });
+    if (maxVal <= 0) maxVal = 100;
+    var grid = '';
+    for (var g = 0; g <= 4; g++) {
+      var y = padT + plotH - (plotH * g / 4);
+      var lbl = Math.round(maxVal * g / 4).toLocaleString('en-US');
+      grid += '<line x1="' + padL + '" y1="' + y + '" x2="' + (w - padR) + '" y2="' + y + '" stroke="#e2e8f0" stroke-dasharray="3 3"/>';
+      grid += '<text x="' + (padL - 8) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="#64748b" font-family="Consolas,monospace">' + lbl + '</text>';
+    }
+    var n = Math.max(1, labels.length);
+    var groupW = plotW / n;
+    var barCount = seriesList.length;
+    var bw = Math.max(6, Math.min(26, (groupW * 0.72) / barCount));
+    var bars = '';
+    for (var i = 0; i < n; i++) {
+      var cx = padL + groupW * i + groupW / 2;
+      var totalGroup = bw * barCount + (barCount - 1) * 3;
+      var startX = cx - totalGroup / 2;
+      for (var j = 0; j < barCount; j++) {
+        var val = Math.max(0, Number(seriesList[j].values[i]) || 0);
+        var bh = (val / maxVal) * plotH;
+        var bx = startX + j * (bw + 3);
+        var by = padT + plotH - bh;
+        bars += '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(0, bh).toFixed(1) + '" rx="4" fill="' + seriesList[j].color + '"><title>' + esc(labels[i] + ' — ' + seriesList[j].name + ': ' + fmtMoney(val)) + '</title></rect>';
+      }
+      bars += '<text x="' + cx.toFixed(1) + '" y="' + (h - 10) + '" text-anchor="middle" font-size="11.5" fill="#475569">' + esc(labels[i]) + '</text>';
+    }
+    var legend = '<div class="chart-legend">' + seriesList.map(function (s) {
+      return '<span class="legend-item"><span class="legend-dot" style="background:' + s.color + '"></span>' + esc(s.name) + '</span>';
+    }).join('') + '</div>';
+    return '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%;height:auto;max-height:' + (h + 20) + 'px" dir="ltr">' + grid + bars + '</svg>' + legend;
+  }
+
+  function svgDonutChart(entries) {
+    var total = entries.reduce(function (a, e) { return a + e.value; }, 0);
+    if (total <= 0) return '<div class="empty-state">لا توجد بيانات مخزون بعد.</div>';
+    var cx = 100, cy = 100, r = 70, stroke = 28;
+    var circ = 2 * Math.PI * r;
+    var offset = 0;
+    var arcs = entries.map(function (e, i) {
+      var frac = e.value / total;
+      var dash = frac * circ;
+      var seg = '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="none" stroke="' + PIE_COLORS[i % PIE_COLORS.length] + '" stroke-width="' + stroke + '" stroke-dasharray="' + dash.toFixed(2) + ' ' + circ.toFixed(2) + '" stroke-dashoffset="' + (-offset).toFixed(2) + '"><title>' + esc(e.name + ': ' + fmtMoney(e.value)) + '</title></circle>';
+      offset += dash;
+      return seg;
+    }).join('');
+    var leg = '<div class="chart-legend">' + entries.map(function (e, i) {
+      var pct = Math.round((e.value / total) * 100);
+      return '<span class="legend-item"><span class="legend-dot" style="background:' + PIE_COLORS[i % PIE_COLORS.length] + '"></span>' + esc(e.name) + ' (' + pct + '%)</span>';
+    }).join('') + '</div>';
+    return '<svg viewBox="0 0 200 200" style="width:200px;height:200px;margin:0 auto;display:block;transform:rotate(-90deg)">' + arcs + '</svg>' + leg;
+  }
+
+  /* ---- Live Clock ---- */
+  function updateClock() {
+    var now = new Date();
+    var day = now.toLocaleDateString('ar-SY', { weekday: 'long' });
+    var date = now.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    var time = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+    var topEl = document.getElementById('topbarClock');
+    if (topEl) {
+      topEl.innerHTML = '<span>' + esc(day) + ' · <span class="num">' + esc(date) + '</span></span><span class="clock-sep">|</span><span class="num" style="font-weight:700;color:#0f172a">' + esc(time) + '</span>';
+    }
+    var heroEl = document.getElementById('heroClock');
+    if (heroEl) {
+      heroEl.innerHTML = '<span>' + esc(day) + ' · <span class="num">' + esc(date) + '</span></span><span>|</span><span class="num">' + esc(time) + '</span>';
+    }
+  }
+
+  /* ---- Navigation ---- */
+  function renderNav() {
+    var nav = document.getElementById('sidebarNav');
+    nav.innerHTML = NAV_ITEMS.map(function (item) {
+      return '<button class="nav-btn' + (state.page === item.id ? ' active' : '') + '" onclick="goPage(\'' + item.id + '\')">' + ICONS[item.icon] + '<span>' + esc(item.label) + '</span></button>';
+    }).join('');
+    var cur = NAV_ITEMS.filter(function (x) { return x.id === state.page; })[0] || NAV_ITEMS[0];
+    document.getElementById('crumbPage').textContent = cur.label;
+    document.getElementById('footerUserName').textContent = state.db.workspace.displayName || 'أمين المستودع';
+    document.getElementById('footerMeta').innerHTML = 'حفظ محلي على الكمبيوتر · <span class="num">' + esc(state.db.workspace.fiscalYear) + '</span>';
+  }
+
+  window.openMobileMenu = function () {
+    document.getElementById('sidebar').classList.add('open');
+    document.getElementById('drawerBackdrop').classList.add('open');
+  };
+  window.closeMobileMenu = function () {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('drawerBackdrop').classList.remove('open');
+  };
+  window.goPage = function (p) {
+    state.page = p;
+    state.invEditor = null;
+    closeMobileMenu();
+    render();
+    window.scrollTo(0, 0);
+  };
+
+  /* ---- Modals ---- */
+  window.closeModal = function () { document.getElementById('modalRoot').innerHTML = ''; };
+  function showModal(html) { document.getElementById('modalRoot').innerHTML = html; }
+
+  /* ---- Safe Calculator Eval ---- */
+  function evalCalc(raw) {
+    var cleaned = String(raw || '').replace(/×/g, '*').replace(/÷/g, '/').replace(/\s+/g, '');
+    if (!cleaned) return '0';
+    if (!/^[0-9+\-*/().%]+$/.test(cleaned)) return 'خطأ';
+    var pos = 0;
+    function peek() { return cleaned[pos]; }
+    function parseExpr() {
+      var left = parseTerm();
+      while (peek() === '+' || peek() === '-') {
+        var op = cleaned[pos++];
+        var right = parseTerm();
+        left = op === '+' ? left + right : left - right;
+      }
+      return left;
+    }
+    function parseTerm() {
+      var left = parseFactor();
+      while (peek() === '*' || peek() === '/') {
+        var op = cleaned[pos++];
+        var right = parseFactor();
+        left = op === '*' ? left * right : left / right;
+      }
+      return left;
+    }
+    function parseFactor() {
+      if (peek() === '+') { pos++; return parseFactor(); }
+      if (peek() === '-') { pos++; return -parseFactor(); }
+      var val;
+      if (peek() === '(') {
+        pos++;
+        val = parseExpr();
+        if (cleaned[pos++] !== ')') throw new Error('paren');
+      } else {
+        var start = pos;
+        while (pos < cleaned.length && /[0-9.]/.test(cleaned[pos])) pos++;
+        if (start === pos) throw new Error('num');
+        val = parseFloat(cleaned.slice(start, pos));
+        if (!isFinite(val)) throw new Error('nan');
+      }
+      while (peek() === '%') { pos++; val = val / 100; }
+      return val;
+    }
+    try {
+      var v = parseExpr();
+      if (pos !== cleaned.length || !isFinite(v)) return 'خطأ';
+      return String(Math.round(v * 10000) / 10000);
+    } catch (e) {
+      return 'خطأ';
+    }
+  }
+
+  window.openQuickCalc = function () {
+    var renderQuick = function () {
+      var keys = ['C','(',')','÷','7','8','9','×','4','5','6','-','1','2','3','+','0','.','%','='];
+      showModal(
+        '<div class="modal-backdrop no-print" onclick="if(event.target===this)closeModal()">' +
+        '<div class="modal narrow">' +
+        '<div class="modal-head" style="background:#1b2559;color:#fff"><strong style="font-size:14px">الحاسبة السريعة</strong><button style="color:#fff;font-size:20px" onclick="closeModal()">×</button></div>' +
+        '<div class="calc-screen" style="background:#f8fafc;color:#0f172a;border-bottom:1px solid #e2e8f0">' +
+        '<div class="calc-expr" style="color:#64748b">' + esc(state.quickExpr || ' ') + '</div>' +
+        '<div class="calc-display" style="font-size:28px">' + esc(state.quickDisplay) + '</div>' +
+        '</div>' +
+        '<div style="padding:10px 14px 0;display:flex;justify-content:space-between">' +
+        '<button class="btn btn-outline btn-sm" onclick="copyText(\'' + esc(state.quickDisplay) + '\')">نسخ النتيجة</button>' +
+        '<button class="btn btn-outline btn-sm" onclick="quickPress(\'BS\')">مسح رقم</button>' +
+        '</div>' +
+        '<div class="calc-grid" style="gap:7px;padding:12px">' +
+        keys.map(function (k) {
+          var cls = k === '=' ? 'eq' : (k === 'C' ? 'clr' : (['÷','×','-','+','%'].indexOf(k) >= 0 ? 'op' : ''));
+          return '<button class="calc-key ' + cls + '" style="height:44px;font-size:16px" onclick="quickPress(\'' + k + '\')">' + k + '</button>';
+        }).join('') +
+        '</div></div></div>'
+      );
+    };
+    window._renderQuickCalc = renderQuick;
+    renderQuick();
+  };
+  window.quickPress = function (k) {
+    if (k === 'C') { state.quickExpr = ''; state.quickDisplay = '0'; }
+    else if (k === 'BS') { state.quickExpr = state.quickExpr.slice(0, -1); }
+    else if (k === '=') {
+      var r = evalCalc(state.quickExpr);
+      state.quickDisplay = r;
+      if (r !== 'خطأ') state.quickExpr = r;
+    } else { state.quickExpr += k; }
+    if (window._renderQuickCalc) window._renderQuickCalc();
+  };
+  window.copyText = function (t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(function () { toast('تم نسخ النتيجة إلى الحافظة.'); }).catch(function () { toast('النتيجة: ' + t); });
+    } else {
+      toast('النتيجة: ' + t);
+    }
+  };
+
+  /* ---- Starter Sample Loader ---- */
+  window.seedStarter = function () {
+    var yr = state.db.workspace.fiscalYear || new Date().getFullYear();
+    var f1 = makeId('fab'), f2 = makeId('fab'), f3 = makeId('fab');
+    var c1 = makeId('clr'), c2 = makeId('clr'), c3 = makeId('clr'), c4 = makeId('clr'), c5 = makeId('clr');
+    var i1 = makeId('inv'), i2 = makeId('inv');
+    state.db.fabrics.push(
+      { id: f1, ownerId: LOCAL_OWNER, code: 'CTN-101', name: 'قطن مصري ممشط', category: 'قطنيات', composition: 'قطن 100% - عرض 150 سم', minStockWeight: 60, notes: 'مناسب للقمصان والأزياء الصيفية' },
+      { id: f2, ownerId: LOCAL_OWNER, code: 'LIN-204', name: 'كتان أوروبي فاخر', category: 'كتان', composition: 'كتان 70% / قطن 30% - عرض 145 سم', minStockWeight: 40, notes: 'قماش ناعم بلمسة طبيعية' },
+      { id: f3, ownerId: LOCAL_OWNER, code: 'JRS-310', name: 'جيرسي ليكرا ثقيل', category: 'جيرسي', composition: 'قطن 95% / إيلاستين 5% - عرض 180 سم', minStockWeight: 50, notes: 'مرونة ممتازة وثبات عالي' }
+    );
+    state.db.fabricColors.push(
+      { id: c1, ownerId: LOCAL_OWNER, fabricId: f1, colorName: 'أزرق ملكي', colorCode: 'RY-01', hex: '#1E3A8A', costPerKg: 7.5, salePricePerKg: 10.2 },
+      { id: c2, ownerId: LOCAL_OWNER, fabricId: f1, colorName: 'أبيض عاجي', colorCode: 'IV-02', hex: '#F1EFEA', costPerKg: 6.8, salePricePerKg: 9.5 },
+      { id: c3, ownerId: LOCAL_OWNER, fabricId: f2, colorName: 'أخضر زمردي', colorCode: 'EM-04', hex: '#0D9488', costPerKg: 11.0, salePricePerKg: 14.8 },
+      { id: c4, ownerId: LOCAL_OWNER, fabricId: f2, colorName: 'زعفراني دافئ', colorCode: 'SF-09', hex: '#D97706', costPerKg: 11.2, salePricePerKg: 15.0 },
+      { id: c5, ownerId: LOCAL_OWNER, fabricId: f3, colorName: 'عنابي داكن', colorCode: 'BG-12', hex: '#9F1239', costPerKg: 8.4, salePricePerKg: 11.6 }
+    );
+    state.db.invoices.push(
+      { id: i1, ownerId: LOCAL_OWNER, invoiceNumber: 'OPN-' + yr + '-001', type: 'opening', status: 'posted', date: yr + '-01-01', time: '09:00', partyName: 'جرد أول المدة - بداية السنة', notes: 'رصيد افتتاحي أولي لأقمشة المستودع', totalWeight: 540, totalRolls: 27, totalAmount: 4436, itemCount: 4 },
+      { id: i2, ownerId: LOCAL_OWNER, invoiceNumber: 'SAL-' + yr + '-001', type: 'sale', status: 'posted', date: todayStr(), time: nowTimeStr(), partyName: 'مشغل الأناقة للألبسة الجاهزة', notes: 'تسليم دفعة فورية من المستودع', totalWeight: 45, totalRolls: 2, totalAmount: 459, itemCount: 1 }
+    );
+    state.db.invoiceItems.push(
+      { id: makeId('itm'), ownerId: LOCAL_OWNER, invoiceId: i1, fabricId: f1, fabricName: 'قطن مصري ممشط', fabricCode: 'CTN-101', colorId: c1, colorName: 'أزرق ملكي', colorHex: '#1E3A8A', weight: 180, rolls: 9, unitPrice: 7.5, costPerKg: 7.5, lineTotal: 1350, notes: 'رف A1' },
+      { id: makeId('itm'), ownerId: LOCAL_OWNER, invoiceId: i1, fabricId: f1, fabricName: 'قطن مصري ممشط', fabricCode: 'CTN-101', colorId: c2, colorName: 'أبيض عاجي', colorHex: '#F1EFEA', weight: 140, rolls: 7, unitPrice: 6.8, costPerKg: 6.8, lineTotal: 952, notes: 'رف A2' },
+      { id: makeId('itm'), ownerId: LOCAL_OWNER, invoiceId: i1, fabricId: f2, fabricName: 'كتان أوروبي فاخر', fabricCode: 'LIN-204', colorId: c3, colorName: 'أخضر زمردي', colorHex: '#0D9488', weight: 110, rolls: 6, unitPrice: 11.0, costPerKg: 11.0, lineTotal: 1210, notes: 'رف B1' },
+      { id: makeId('itm'), ownerId: LOCAL_OWNER, invoiceId: i1, fabricId: f3, fabricName: 'جيرسي ليكرا ثقيل', fabricCode: 'JRS-310', colorId: c5, colorName: 'عنابي داكن', colorHex: '#9F1239', weight: 110, rolls: 5, unitPrice: 8.4, costPerKg: 8.4, lineTotal: 924, notes: 'رف C2' },
+      { id: makeId('itm'), ownerId: LOCAL_OWNER, invoiceId: i2, fabricId: f1, fabricName: 'قطن مصري ممشط', fabricCode: 'CTN-101', colorId: c1, colorName: 'أزرق ملكي', colorHex: '#1E3A8A', weight: 45, rolls: 2, unitPrice: 10.2, costPerKg: 7.5, lineTotal: 459, notes: '' }
+    );
+    saveDb();
+    toast('تم تحميل عينة أصناف وفواتير تجريبية جاهزة.');
+    render();
+  };
+
+  /* ---- PAGE 1: Dashboard ---- */
+  function viewDashboard() {
+    var stock = computeStockRows();
+    var yr = state.db.workspace.fiscalYear || new Date().getFullYear();
+    var totalW = 0, totalR = 0, totalVal = 0, totalSaleVal = 0, lowN = 0, outN = 0;
+    stock.forEach(function (s) {
+      if (s.currentWeight > 0) totalW += s.currentWeight;
+      if (s.currentRolls > 0) totalR += s.currentRolls;
+      totalVal += s.stockValueAtCost; totalSaleVal += s.stockValueAtSale;
+      if (s.status === 'low') lowN++;
+      if (s.status === 'out') outN++;
+    });
+    var purSum = 0, salSum = 0;
+    state.db.invoices.forEach(function (i) {
+      if (i.status !== 'posted') return;
+      if (i.type === 'purchase') purSum += i.totalAmount;
+      if (i.type === 'sale') salSum += i.totalAmount;
+    });
+    var mStats = computeMonthly(yr);
+    var chartHtml = svgBarChart(
+      mStats.map(function (m) { return 'ش' + m.month; }),
+      [
+        { name: 'المشتريات', color: '#0D9488', values: mStats.map(function (m) { return m.purchaseAmount; }) },
+        { name: 'المبيعات', color: '#E11D48', values: mStats.map(function (m) { return m.saleAmount; }) },
+        { name: 'الربح', color: '#3B4CCA', values: mStats.map(function (m) { return m.grossProfit; }) }
+      ],
+      245
+    );
+    var lows = stock.filter(function (s) { return s.status !== 'ok'; }).slice(0, 6);
+    var recent = state.db.invoices.slice().sort(function (a, b) {
+      return a.date !== b.date ? b.date.localeCompare(a.date) : String(b.time).localeCompare(String(a.time));
+    }).slice(0, 6);
+    var isEmpty = state.db.fabrics.length === 0 && state.db.invoices.length === 0;
+
+    return '<div class="stack">' +
+      '<section class="hero">' +
+      '<svg class="hero-swatches" viewBox="0 0 200 200" fill="none"><rect x="20" y="20" width="90" height="90" rx="20" stroke="#fff" stroke-width="10"/><rect x="75" y="75" width="95" height="95" rx="20" stroke="#5eead4" stroke-width="10"/></svg>' +
+      '<div class="hero-body">' +
+      '<div id="heroClock" class="hero-clock"></div>' +
+      '<h1 class="hero-title">مرحباً بك في نظام مخزون ' + esc(state.db.workspace.companyName) + '</h1>' +
+      '<p class="hero-desc">يعمل محلياً وبسرعة عالية على جهاز الكمبيوتر بدون إنترنت. تابع جرد أول المدة، المشتريات، المبيعات، التكاليف وكشف حركة كل صنف ولون.</p>' +
+      '</div>' +
+      '<div class="hero-actions">' +
+      '<button class="btn btn-amber" onclick="goPage(\'opening\')">جرد أول المدة</button>' +
+      '<button class="btn btn-teal" onclick="goPage(\'purchases\')">فاتورة إدخال</button>' +
+      '<button class="btn btn-white" onclick="goPage(\'sales\')">ترحيل بيع</button>' +
+      '</div></section>' +
+
+      (isEmpty ? '<div class="info-banner"><div><strong style="color:#1b2559">ابدأ بتأسيس مستودع بيطار تكس بسهولة</strong><div class="page-sub">أضف أصنافك وألوانك يدوياً أو حمّل عينة تجريبية جاهزة لتجربة كل الصفحات فوراً.</div></div><div class="page-actions"><button class="btn btn-primary" onclick="goPage(\'catalog\')">' + ICONS.plus + ' إضافة أول صنف</button><button class="btn btn-amber-soft" onclick="seedStarter()">تحميل بيانات تجريبية جاهزة</button></div></div>' : '') +
+
+      '<div class="grid-4">' +
+      '<div class="kpi"><div><div class="kpi-label">إجمالي الوزن المتوفر</div><div class="kpi-value num">' + fmtNum(totalW) + ' <span style="font-size:13px;font-family:var(--font);color:#64748b">كغ</span></div><div class="kpi-sub">' + fmtInt(totalR) + ' ثوب / رول في المستودع</div></div><div class="kpi-icon bg-indigo-soft">' + ICONS.inventory + '</div></div>' +
+      '<div class="kpi"><div><div class="kpi-label">قيمة المخزون بالتكلفة</div><div class="kpi-value num text-teal">' + fmtMoney(totalVal) + '</div><div class="kpi-sub">البيعية: <span class="num">' + fmtMoney(totalSaleVal) + '</span></div></div><div class="kpi-icon bg-teal-soft">' + ICONS.valuation + '</div></div>' +
+      '<div class="kpi"><div><div class="kpi-label">إجمالي المبيعات المرحّلة</div><div class="kpi-value num text-rose">' + fmtMoney(salSum) + '</div><div class="kpi-sub">المشتريات: <span class="num">' + fmtMoney(purSum) + '</span></div></div><div class="kpi-icon bg-rose-soft">' + ICONS.sale + '</div></div>' +
+      '<div class="kpi"><div><div class="kpi-label">الأصناف والألوان المسجلة</div><div class="kpi-value num">' + state.db.fabrics.length + ' · ' + state.db.fabricColors.length + '</div><div class="kpi-sub text-amber">' + (lowN + outN > 0 ? lowN + ' منخفض · ' + outN + ' نافذ' : 'جميع الأرصدة ممتازة') + '</div></div><div class="kpi-icon bg-amber-soft">' + ICONS.palette + '</div></div>' +
+      '</div>' +
+
+      '<div class="grid-2-1">' +
+      '<div class="card card-pad"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><div><div class="card-title">ملخص المشتريات والمبيعات الشهرية (' + yr + ')</div><div class="page-sub">مقارنة مالية مباشرة بالعملة (' + esc(state.db.workspace.currency) + ')</div></div><button class="btn btn-soft btn-sm" onclick="goPage(\'reports\')">عرض التقارير</button></div>' + chartHtml + '</div>' +
+      '<div class="card card-pad" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px"><div><div class="card-title" style="margin-bottom:10px">تنبيهات نقص المخزون</div>' +
+      (lows.length === 0 ? '<div class="empty-state" style="padding:26px 8px">لا توجد أصناف منخفضة حالياً.</div>' :
+        lows.map(function (it) {
+          return '<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #f1f5f9;font-size:13px">' +
+            '<div class="inline-color"><span class="swatch" style="background:' + safeHex(it.hex) + '"></span><div><div style="font-weight:700">' + esc(it.fabricName) + '</div><div class="page-sub" style="margin:0;font-size:11.5px">' + esc(it.colorName) + '</div></div></div>' +
+            '<div style="text-align:left"><div class="num ' + (it.status === 'out' ? 'text-rose' : 'text-amber') + '" style="font-weight:700;font-size:12.5px">' + fmtNum(it.currentWeight) + ' كغ</div><div style="font-size:11px;color:#64748b">' + (it.status === 'out' ? 'نافذ' : 'الحد: ' + fmtNum(it.minStockWeight, 0)) + '</div></div></div>';
+        }).join('')) +
+      '</div><button class="btn btn-outline" style="width:100%" onclick="goPage(\'inventory\')">فتح جرد المخزن اللحظي</button></div></div>' +
+
+      '<div class="card"><div class="card-header"><div class="card-title">أحدث الفواتير والحركات</div><button class="btn btn-soft btn-sm" onclick="goPage(\'ledger\')">كشف حركة الأصناف</button></div>' +
+      (recent.length === 0 ? '<div class="empty-state">لم يتم تسجيل أي فواتير بعد.</div>' :
+        '<div class="table-wrap"><table><thead><tr><th>الرقم</th><th>النوع</th><th>البيان / الطرف</th><th>التاريخ</th><th class="num-col">الوزن (كغ)</th><th class="num-col">القيمة</th></tr></thead><tbody>' +
+        recent.map(function (inv) {
+          var cls = inv.type === 'opening' ? 'text-amber' : inv.type === 'purchase' ? 'text-teal' : 'text-rose';
+          var target = inv.type === 'opening' ? 'opening' : inv.type === 'purchase' ? 'purchases' : 'sales';
+          return '<tr class="clickable" onclick="goPage(\'' + target + '\')">' +
+            '<td class="num" style="font-weight:700">' + esc(inv.invoiceNumber) + '</td>' +
+            '<td class="' + cls + '" style="font-weight:700;font-size:12.5px">' + typeLabel(inv.type) + (inv.status === 'draft' ? ' · مسودة' : '') + '</td>' +
+            '<td>' + esc(inv.partyName) + '</td>' +
+            '<td class="num text-muted" style="font-size:12.5px">' + esc(inv.date) + '</td>' +
+            '<td class="num-col num">' + fmtNum(inv.totalWeight) + '</td>' +
+            '<td class="num-col num" style="font-weight:700">' + fmtMoney(inv.totalAmount) + '</td></tr>';
+        }).join('') + '</tbody></table></div>') +
+      '</div></div>';
+  }
+
+  /* ---- PAGE 2: Catalog ---- */
+  function viewCatalog() {
+    var q = state.catalogSearch.trim().toLowerCase();
+    var cats = ['الكل'].concat(state.db.fabrics.map(function (f) { return f.category; }).filter(function (v, i, a) { return a.indexOf(v) === i; }));
+    var fabs = state.db.fabrics.filter(function (f) {
+      if (state.catalogCat !== 'الكل' && f.category !== state.catalogCat) return false;
+      if (!q) return true;
+      var clrs = state.db.fabricColors.filter(function (c) { return c.fabricId === f.id; });
+      return f.name.toLowerCase().indexOf(q) >= 0 || f.code.toLowerCase().indexOf(q) >= 0 ||
+        clrs.some(function (c) { return c.colorName.toLowerCase().indexOf(q) >= 0 || c.colorCode.toLowerCase().indexOf(q) >= 0; });
+    });
+
+    return '<div class="stack">' +
+      '<div class="page-header"><div><h1 class="page-title">تعريف الأصناف الأساسية والألوان</h1><p class="page-sub">أضف أنواع الأقمشة وعرّف كل لون مع تكلفة الكيلو وسعر البيع المقترح.</p></div>' +
+      '<button class="btn btn-primary" onclick="openFabricModal()">' + ICONS.plus + ' إضافة صنف أساسي جديد</button></div>' +
+
+      '<div class="toolbar">' +
+      '<input class="input search-input" placeholder="ابحث باسم الصنف، الرمز، أو اللون..." value="' + esc(state.catalogSearch) + '" oninput="state.catalogSearch=this.value;renderCatalogList()" />' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+      cats.map(function (c) {
+        return '<button class="cat-btn' + (state.catalogCat === c ? ' active' : '') + '" onclick="state.catalogCat=\'' + esc(c) + '\';render()">' + esc(c) + '</button>';
+      }).join('') + '</div></div>' +
+      '<div id="catalogList" class="stack">' + buildCatalogCards(fabs) + '</div></div>';
+  }
+  function buildCatalogCards(fabs) {
+    if (fabs.length === 0) return '<div class="card empty-state"><h3>لا توجد أصناف مطابقة</h3><p>اضغط على زر «إضافة صنف أساسي جديد» للبدء.</p></div>';
+    return fabs.map(function (f) {
+      var clrs = state.db.fabricColors.filter(function (c) { return c.fabricId === f.id; });
+      return '<div class="card">' +
+        '<div class="card-header"><div><div style="font-size:17px;font-weight:800">' + esc(f.name) + ' <span class="text-muted" style="font-weight:400">·</span> <span class="num text-indigo" style="font-size:13px">' + esc(f.code) + '</span> <span class="text-muted" style="font-weight:400">·</span> <span style="font-size:13px;color:#475569;font-weight:600">' + esc(f.category) + '</span></div>' +
+        '<div class="page-sub">' + esc(f.composition || 'بدون وصف تركيب') + ' · حد التنبيه الأدنى: <span class="num">' + fmtNum(f.minStockWeight, 0) + '</span> كغ' + (f.notes ? ' · ' + esc(f.notes) : '') + '</div></div>' +
+        '<div style="display:flex;gap:6px;align-items:center">' +
+        '<button class="btn btn-teal btn-sm" onclick="openColorModal(\'' + f.id + '\')">' + ICONS.plus + ' إضافة لون</button>' +
+        '<button class="btn-icon warn" title="تعديل الصنف" onclick="openFabricModal(\'' + f.id + '\')">' + ICONS.edit + '</button>' +
+        '<button class="btn-icon danger" title="حذف الصنف" onclick="confirmDeleteFabric(\'' + f.id + '\')">' + ICONS.trash + '</button>' +
+        '</div></div>' +
+        (clrs.length === 0 ? '<div style="padding:18px 20px;font-size:13px;color:#64748b">لم يتم إضافة ألوان لهذا الصنف بعد.</div>' :
+          '<div class="table-wrap"><table><thead><tr><th>اللون</th><th>رمز اللون</th><th class="num-col">تكلفة الكيلو</th><th class="num-col">سعر البيع</th><th class="num-col">هامش الربح</th><th class="center-col">إجراءات</th></tr></thead><tbody>' +
+          clrs.map(function (c) {
+            var m = (Number(c.salePricePerKg) || 0) - (Number(c.costPerKg) || 0);
+            return '<tr><td><span class="inline-color"><span class="swatch" style="background:' + safeHex(c.hex) + '"></span><strong>' + esc(c.colorName) + '</strong></span></td>' +
+              '<td class="num text-muted">' + esc(c.colorCode) + '</td>' +
+              '<td class="num-col num">' + fmtMoney(c.costPerKg) + '</td>' +
+              '<td class="num-col num text-indigo" style="font-weight:700">' + fmtMoney(c.salePricePerKg) + '</td>' +
+              '<td class="num-col num ' + (m >= 0 ? 'text-teal' : 'text-rose') + '" style="font-weight:700">' + fmtMoney(m) + '</td>' +
+              '<td class="center-col"><button class="btn-icon warn" onclick="openColorModal(\'' + f.id + '\',\'' + c.id + '\')">' + ICONS.edit + '</button><button class="btn-icon danger" onclick="confirmDeleteColor(\'' + c.id + '\')">' + ICONS.trash + '</button></td></tr>';
+          }).join('') + '</tbody></table></div>') +
+        '</div>';
+    }).join('');
+  }
+  window.renderCatalogList = function () {
+    var q = state.catalogSearch.trim().toLowerCase();
+    var fabs = state.db.fabrics.filter(function (f) {
+      if (state.catalogCat !== 'الكل' && f.category !== state.catalogCat) return false;
+      if (!q) return true;
+      var clrs = state.db.fabricColors.filter(function (c) { return c.fabricId === f.id; });
+      return f.name.toLowerCase().indexOf(q) >= 0 || f.code.toLowerCase().indexOf(q) >= 0 ||
+        clrs.some(function (c) { return c.colorName.toLowerCase().indexOf(q) >= 0 || c.colorCode.toLowerCase().indexOf(q) >= 0; });
+    });
+    var el = document.getElementById('catalogList');
+    if (el) el.innerHTML = buildCatalogCards(fabs);
+  };
+  window.openFabricModal = function (fabId) {
+    var f = fabId ? state.db.fabrics.filter(function (x) { return x.id === fabId; })[0] : null;
+    showModal(
+      '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<form class="modal" onsubmit="saveFabricForm(event,\'' + (f ? f.id : '') + '\')">' +
+      '<div class="modal-head"><strong>' + (f ? 'تعديل الصنف الأساسي' : 'إضافة صنف أساسي جديد') + '</strong><button type="button" onclick="closeModal()" style="font-size:20px">×</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="grid-2">' +
+      '<div class="field"><label>اسم الصنف *</label><input id="fabName" class="input" required value="' + esc(f ? f.name : '') + '" placeholder="مثال: قطن مصري ممشط" /></div>' +
+      '<div class="field"><label>رمز الصنف *</label><input id="fabCode" class="input num" required value="' + esc(f ? f.code : 'FAB-' + (state.db.fabrics.length + 101)) + '" /></div>' +
+      '</div><div class="grid-2">' +
+      '<div class="field"><label>الفئة</label><select id="fabCat" class="select">' + CATEGORIES.map(function (c) { return '<option' + (f && f.category === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label>حد التنبيه الأدنى (كغ)</label><input id="fabMin" type="number" min="0" step="1" class="input num" value="' + esc(f ? f.minStockWeight : 30) + '" /></div>' +
+      '</div>' +
+      '<div class="field"><label>التركيب والعرض</label><input id="fabComp" class="input" value="' + esc(f ? f.composition : '') + '" placeholder="مثال: قطن 100% - عرض 150 سم" /></div>' +
+      '<div class="field"><label>ملاحظات</label><textarea id="fabNotes" class="textarea">' + esc(f ? f.notes : '') + '</textarea></div>' +
+      '</div><div class="modal-foot"><button type="button" class="btn btn-outline" onclick="closeModal()">إلغاء</button><button type="submit" class="btn btn-primary">حفظ الصنف</button></div></form></div>'
+    );
+  };
+  window.saveFabricForm = function (e, id) {
+    e.preventDefault();
+    var data = {
+      name: document.getElementById('fabName').value.trim(),
+      code: document.getElementById('fabCode').value.trim(),
+      category: document.getElementById('fabCat').value,
+      minStockWeight: Math.max(0, round2(parseFloat(document.getElementById('fabMin').value) || 0)),
+      composition: document.getElementById('fabComp').value.trim(),
+      notes: document.getElementById('fabNotes').value.trim()
+    };
+    if (!data.name) return;
+    if (id) {
+      state.db.fabrics = state.db.fabrics.map(function (f) { return f.id === id ? Object.assign({}, f, data) : f; });
+    } else {
+      state.db.fabrics.push(Object.assign({ id: makeId('fab'), ownerId: LOCAL_OWNER }, data));
+    }
+    saveDb(); closeModal(); toast(id ? 'تم تحديث الصنف.' : 'تمت إضافة الصنف الجديد.'); render();
+  };
+  window.confirmDeleteFabric = function (id) {
+    var f = state.db.fabrics.filter(function (x) { return x.id === id; })[0];
+    if (!f) return;
+    showModal('<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal narrow" style="max-width:390px"><div class="modal-head"><strong>تأكيد الحذف</strong></div><div class="modal-body" style="font-size:14px">هل تريد حذف الصنف <strong>' + esc(f.name) + '</strong> وجميع الألوان المرتبطة به؟</div><div class="modal-foot"><button class="btn btn-outline" onclick="closeModal()">إلغاء</button><button class="btn btn-rose" onclick="doDeleteFabric(\'' + id + '\')">نعم، حذف</button></div></div></div>');
+  };
+  window.doDeleteFabric = function (id) {
+    state.db.fabrics = state.db.fabrics.filter(function (f) { return f.id !== id; });
+    state.db.fabricColors = state.db.fabricColors.filter(function (c) { return c.fabricId !== id; });
+    saveDb(); closeModal(); toast('تم حذف الصنف والألوان المرتبطة به.'); render();
+  };
+  window.openColorModal = function (fabId, clrId) {
+    var c = clrId ? state.db.fabricColors.filter(function (x) { return x.id === clrId; })[0] : null;
+    var count = state.db.fabricColors.filter(function (x) { return x.fabricId === fabId; }).length;
+    var curHex = c ? safeHex(c.hex) : QUICK_SWATCHES[count % QUICK_SWATCHES.length];
+    showModal(
+      '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<form class="modal" style="max-width:460px" onsubmit="saveColorForm(event,\'' + fabId + '\',\'' + (c ? c.id : '') + '\')">' +
+      '<div class="modal-head"><strong>' + (c ? 'تعديل اللون والتكلفة' : 'إضافة لون جديد') + '</strong><button type="button" onclick="closeModal()" style="font-size:20px">×</button></div>' +
+      '<div class="modal-body">' +
+      '<div class="grid-2">' +
+      '<div class="field"><label>اسم اللون *</label><input id="clrName" class="input" required value="' + esc(c ? c.colorName : '') + '" placeholder="مثال: أزرق ملكي" /></div>' +
+      '<div class="field"><label>رمز اللون</label><input id="clrCode" class="input num" value="' + esc(c ? c.colorCode : 'C-' + String(count + 1).padStart(2, '0')) + '" /></div>' +
+      '</div>' +
+      '<div class="field"><label>درجة اللون</label><div class="swatch-row">' +
+      QUICK_SWATCHES.map(function (h) {
+        return '<button type="button" class="swatch-pick' + (curHex.toLowerCase() === h.toLowerCase() ? ' selected' : '') + '" style="background:' + h + '" onclick="pickSwatch(\'' + h + '\',this)"></button>';
+      }).join('') +
+      '<input id="clrHex" type="color" value="' + curHex + '" style="width:36px;height:28px;border:1px solid #cbd5e1;border-radius:6px;cursor:pointer" />' +
+      '</div></div>' +
+      '<div class="grid-2">' +
+      '<div class="field"><label>تكلفة الكيلو (' + esc(state.db.workspace.currency) + ')</label><input id="clrCost" type="number" min="0" step="0.01" class="input num" value="' + esc(c ? c.costPerKg : '') + '" placeholder="0.00" /></div>' +
+      '<div class="field"><label>سعر البيع (' + esc(state.db.workspace.currency) + ')</label><input id="clrSale" type="number" min="0" step="0.01" class="input num" value="' + esc(c ? c.salePricePerKg : '') + '" placeholder="0.00" /></div>' +
+      '</div></div><div class="modal-foot"><button type="button" class="btn btn-outline" onclick="closeModal()">إلغاء</button><button type="submit" class="btn btn-teal">حفظ اللون</button></div></form></div>'
+    );
+  };
+  window.pickSwatch = function (h, btn) {
+    document.getElementById('clrHex').value = h;
+    document.querySelectorAll('.swatch-pick').forEach(function (el) { el.classList.remove('selected'); });
+    btn.classList.add('selected');
+  };
+  window.saveColorForm = function (e, fabId, clrId) {
+    e.preventDefault();
+    var data = {
+      colorName: document.getElementById('clrName').value.trim(),
+      colorCode: document.getElementById('clrCode').value.trim() || 'CLR',
+      hex: safeHex(document.getElementById('clrHex').value),
+      costPerKg: Math.max(0, round2(parseFloat(document.getElementById('clrCost').value) || 0)),
+      salePricePerKg: Math.max(0, round2(parseFloat(document.getElementById('clrSale').value) || 0))
+    };
+    if (!data.colorName) return;
+    if (clrId) {
+      state.db.fabricColors = state.db.fabricColors.map(function (c) { return c.id === clrId ? Object.assign({}, c, data) : c; });
+    } else {
+      state.db.fabricColors.push(Object.assign({ id: makeId('clr'), ownerId: LOCAL_OWNER, fabricId: fabId }, data));
+    }
+    saveDb(); closeModal(); toast(clrId ? 'تم تحديث اللون.' : 'تمت إضافة اللون.'); render();
+  };
+  window.confirmDeleteColor = function (id) {
+    var c = state.db.fabricColors.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    showModal('<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal narrow" style="max-width:360px"><div class="modal-head"><strong>تأكيد الحذف</strong></div><div class="modal-body" style="font-size:14px">هل تريد حذف اللون <strong>' + esc(c.colorName) + '</strong>؟</div><div class="modal-foot"><button class="btn btn-outline" onclick="closeModal()">إلغاء</button><button class="btn btn-rose" onclick="doDeleteColor(\'' + id + '\')">حذف</button></div></div></div>');
+  };
+  window.doDeleteColor = function (id) {
+    state.db.fabricColors = state.db.fabricColors.filter(function (c) { return c.id !== id; });
+    saveDb(); closeModal(); toast('تم حذف اللون.'); render();
+  };
+
+  /* ---- PAGES 3, 4, 5: Invoices ---- */
+  function makeDraftRow(type) {
+    var f = state.db.fabrics[0];
+    var c = f ? state.db.fabricColors.filter(function (x) { return x.fabricId === f.id; })[0] : null;
+    var p = c ? (type === 'sale' ? c.salePricePerKg : c.costPerKg) : 0;
+    return { tid: makeId('row'), fabricId: f ? f.id : '', colorId: c ? c.id : '', weight: '', rolls: '1', unitPrice: p > 0 ? String(p) : '', notes: '' };
+  }
+  window.startInvoiceEditor = function (type, invId) {
+    var ex = invId ? state.db.invoices.filter(function (i) { return i.id === invId; })[0] : null;
+    var rows;
+    if (ex) {
+      rows = state.db.invoiceItems.filter(function (it) { return it.invoiceId === ex.id; }).map(function (it) {
+        return { tid: it.id, fabricId: it.fabricId, colorId: it.colorId, weight: String(it.weight), rolls: String(it.rolls), unitPrice: String(it.unitPrice), notes: it.notes || '' };
+      });
+    }
+    if (!rows || rows.length === 0) rows = [makeDraftRow(type)];
+    state.invEditor = {
+      type: type,
+      existingId: ex ? ex.id : '',
+      invoiceNumber: ex ? ex.invoiceNumber : nextInvNumber(type),
+      date: ex ? ex.date : todayStr(),
+      time: ex ? ex.time : nowTimeStr(),
+      partyName: ex ? ex.partyName : (type === 'opening' ? 'جرد أول المدة ' + state.db.workspace.fiscalYear : ''),
+      notes: ex ? ex.notes : '',
+      rows: rows,
+      error: ''
+    };
+    state.page = type === 'opening' ? 'opening' : type === 'purchase' ? 'purchases' : 'sales';
+    render();
+  };
+  function availMapForEditor(ed) {
+    var map = {};
+    computeStockRows().forEach(function (s) { map[s.colorId] = { w: s.currentWeight, r: s.currentRolls }; });
+    if (ed.existingId) {
+      var ex = state.db.invoices.filter(function (i) { return i.id === ed.existingId; })[0];
+      if (ex && ex.type === 'sale' && ex.status === 'posted') {
+        state.db.invoiceItems.filter(function (it) { return it.invoiceId === ex.id; }).forEach(function (it) {
+          var prev = map[it.colorId] || { w: 0, r: 0 };
+          map[it.colorId] = { w: round2(prev.w + it.weight), r: prev.r + it.rolls };
+        });
+      }
+    }
+    return map;
+  }
+  function viewInvoiceEditor() {
+    var ed = state.invEditor;
+    var avail = availMapForEditor(ed);
+    var tW = 0, tR = 0, tA = 0;
+    ed.rows.forEach(function (r) {
+      var w = parseFloat(r.weight) || 0, rl = Math.max(0, Math.round(parseFloat(r.rolls) || 0)), p = parseFloat(r.unitPrice) || 0;
+      if (w > 0) { tW += w; tR += rl; tA += w * p; }
+    });
+    var title = ed.type === 'opening' ? (ed.existingId ? 'تعديل فاتورة الرصيد الافتتاحي' : 'فاتورة رصيد افتتاحي جديدة') :
+      ed.type === 'purchase' ? (ed.existingId ? 'تعديل فاتورة إدخال مشتريات' : 'فاتورة إدخال مشتريات جديدة') :
+      (ed.existingId ? 'تعديل فاتورة بيع وإخراج' : 'ترحيل فاتورة بيع وإخراج جديدة');
+    var partyLbl = ed.type === 'opening' ? 'وصف الجرد / المستودع' : ed.type === 'purchase' ? 'اسم المورّد' : 'اسم الزبون / العميل';
+    var postCls = ed.type === 'sale' ? 'btn-rose' : ed.type === 'opening' ? 'btn-amber' : 'btn-teal';
+
+    return '<div class="card">' +
+      '<div class="card-header"><strong style="font-size:17px">' + title + '</strong><button class="btn btn-outline btn-sm" onclick="state.invEditor=null;render()">إلغاء والعودة</button></div>' +
+      '<div class="card-pad stack">' +
+      (ed.error ? '<div class="alert-box">' + esc(ed.error) + '</div>' : '') +
+      '<div class="grid-4">' +
+      '<div class="field"><label>رقم الفاتورة</label><input class="input num" value="' + esc(ed.invoiceNumber) + '" oninput="state.invEditor.invoiceNumber=this.value" /></div>' +
+      '<div class="field"><label>التاريخ</label><input type="date" class="input num" value="' + esc(ed.date) + '" onchange="state.invEditor.date=this.value" /></div>' +
+      '<div class="field"><label>الوقت</label><input type="time" class="input num" value="' + esc(ed.time) + '" onchange="state.invEditor.time=this.value" /></div>' +
+      '<div class="field"><label>' + partyLbl + '</label><input class="input" value="' + esc(ed.partyName) + '" oninput="state.invEditor.partyName=this.value" placeholder="أدخل الاسم أو البيان..." /></div>' +
+      '</div>' +
+      '<div class="field"><label>ملاحظات الفاتورة</label><input class="input" value="' + esc(ed.notes) + '" oninput="state.invEditor.notes=this.value" placeholder="ملاحظات اختيارية..." /></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center"><strong>بنود الأقمشة (الصنف، اللون، الوزن، العدد)</strong><button type="button" class="btn btn-soft btn-sm" onclick="addEditorRow()">' + ICONS.plus + ' إضافة سطر</button></div>' +
+      '<div class="table-wrap" style="border:1px solid var(--border);border-radius:12px"><table><thead><tr>' +
+      '<th style="min-width:190px">الصنف الأساسي</th><th style="min-width:160px">اللون</th><th style="min-width:100px">الوزن (كغ)</th><th style="min-width:90px">العدد (أثواب)</th><th style="min-width:105px">' + (ed.type === 'sale' ? 'سعر البيع' : 'التكلفة') + '</th><th class="num-col" style="min-width:110px">الإجمالي</th><th style="min-width:130px">ملاحظة</th><th class="center-col">حذف</th></tr></thead><tbody>' +
+      ed.rows.map(function (r, idx) {
+        var fabClrs = state.db.fabricColors.filter(function (c) { return c.fabricId === r.fabricId; });
+        var w = parseFloat(r.weight) || 0, p = parseFloat(r.unitPrice) || 0;
+        var av = avail[r.colorId];
+        var over = ed.type === 'sale' && av && w > av.w + 0.001;
+        return '<tr class="' + (over ? 'row-warn' : '') + '">' +
+          '<td><select class="select" onchange="editorSetFab(' + idx + ',this.value)"><option value="">اختر...</option>' + state.db.fabrics.map(function (f) { return '<option value="' + f.id + '"' + (f.id === r.fabricId ? ' selected' : '') + '>' + esc(f.name) + ' (' + esc(f.code) + ')</option>'; }).join('') + '</select></td>' +
+          '<td><select class="select" onchange="editorSetClr(' + idx + ',this.value)"><option value="">اختر...</option>' + fabClrs.map(function (c) { return '<option value="' + c.id + '"' + (c.id === r.colorId ? ' selected' : '') + '>' + esc(c.colorName) + '</option>'; }).join('') + '</select>' +
+          (ed.type === 'sale' && av ? '<div style="font-size:11px;margin-top:3px;font-weight:700;color:' + (over ? '#be123c' : '#0f766e') + '">المتوفر: <span class="num">' + fmtNum(av.w) + '</span> كغ · <span class="num">' + fmtInt(av.r) + '</span> ثوب</div>' : '') + '</td>' +
+          '<td><input type="number" min="0" step="0.01" class="input num" value="' + esc(r.weight) + '" oninput="state.invEditor.rows[' + idx + '].weight=this.value;refreshEditorTotals()" placeholder="0.00" /></td>' +
+          '<td><input type="number" min="0" step="1" class="input num" value="' + esc(r.rolls) + '" oninput="state.invEditor.rows[' + idx + '].rolls=this.value;refreshEditorTotals()" placeholder="0" /></td>' +
+          '<td><input type="number" min="0" step="0.01" class="input num" value="' + esc(r.unitPrice) + '" oninput="state.invEditor.rows[' + idx + '].unitPrice=this.value;refreshEditorTotals()" placeholder="0.00" /></td>' +
+          '<td class="num-col num" id="edLine_' + idx + '" style="font-weight:700">' + fmtMoney(round2(w * p)) + '</td>' +
+          '<td><input class="input" value="' + esc(r.notes) + '" oninput="state.invEditor.rows[' + idx + '].notes=this.value" placeholder="رف A1" /></td>' +
+          '<td class="center-col"><button type="button" class="btn-icon danger" ' + (ed.rows.length <= 1 ? 'disabled' : '') + ' onclick="removeEditorRow(' + idx + ')">' + ICONS.trash + '</button></td></tr>';
+      }).join('') +
+      '</tbody></table></div>' +
+      '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px;padding-top:14px;border-top:1px solid var(--border)">' +
+      '<div style="display:flex;flex-wrap:wrap;gap:22px;font-size:14px">' +
+      '<div>الوزن: <strong id="edTotW" class="num">' + fmtNum(tW) + '</strong> كغ</div>' +
+      '<div>الأثواب: <strong id="edTotR" class="num">' + fmtInt(tR) + '</strong></div>' +
+      '<div style="font-size:16px">الإجمالي: <strong id="edTotA" class="num text-indigo">' + fmtMoney(tA) + '</strong></div>' +
+      '</div><div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      '<button class="btn btn-outline" onclick="state.invEditor=null;render()">إلغاء</button>' +
+      '<button class="btn btn-soft" onclick="submitInvoiceEditor(\'draft\')">حفظ كمسودة</button>' +
+      '<button class="btn ' + postCls + '" onclick="submitInvoiceEditor(\'posted\')">' + (ed.type === 'sale' ? 'ترحيل وخصم من المخزن' : 'حفظ وترحيل للمخزن') + '</button>' +
+      '</div></div></div></div>';
+  }
+  window.addEditorRow = function () { state.invEditor.rows.push(makeDraftRow(state.invEditor.type)); render(); };
+  window.removeEditorRow = function (i) { if (state.invEditor.rows.length > 1) { state.invEditor.rows.splice(i, 1); render(); } };
+  window.editorSetFab = function (i, fabId) {
+    var row = state.invEditor.rows[i]; row.fabricId = fabId;
+    var first = state.db.fabricColors.filter(function (c) { return c.fabricId === fabId; })[0];
+    row.colorId = first ? first.id : '';
+    if (first) row.unitPrice = String(state.invEditor.type === 'sale' ? first.salePricePerKg : first.costPerKg);
+    render();
+  };
+  window.editorSetClr = function (i, clrId) {
+    var row = state.invEditor.rows[i]; row.colorId = clrId;
+    var c = state.db.fabricColors.filter(function (x) { return x.id === clrId; })[0];
+    if (c) row.unitPrice = String(state.invEditor.type === 'sale' ? c.salePricePerKg : c.costPerKg);
+    render();
+  };
+  window.refreshEditorTotals = function () {
+    var tW = 0, tR = 0, tA = 0;
+    state.invEditor.rows.forEach(function (r, idx) {
+      var w = parseFloat(r.weight) || 0, rl = Math.max(0, Math.round(parseFloat(r.rolls) || 0)), p = parseFloat(r.unitPrice) || 0;
+      var line = document.getElementById('edLine_' + idx);
+      if (line) line.textContent = fmtMoney(round2(w * p));
+      if (w > 0) { tW += w; tR += rl; tA += w * p; }
+    });
+    var ew = document.getElementById('edTotW'), er = document.getElementById('edTotR'), ea = document.getElementById('edTotA');
+    if (ew) ew.textContent = fmtNum(tW);
+    if (er) er.textContent = fmtInt(tR);
+    if (ea) ea.textContent = fmtMoney(tA);
+  };
+  window.submitInvoiceEditor = function (status) {
+    var ed = state.invEditor;
+    ed.error = '';
+    if (state.db.fabrics.length === 0 || state.db.fabricColors.length === 0) {
+      ed.error = 'يرجى تعريف صنف أساسي ولون واحد على الأقل من صفحة «تعريف الأصناف والألوان».'; render(); return;
+    }
+    var fabMap = {}, clrMap = {};
+    state.db.fabrics.forEach(function (f) { fabMap[f.id] = f; });
+    state.db.fabricColors.forEach(function (c) { clrMap[c.id] = c; });
+    var valid = ed.rows.map(function (r) {
+      var w = round2(parseFloat(r.weight) || 0), rl = Math.max(0, Math.round(parseFloat(r.rolls) || 0)), p = Math.max(0, round2(parseFloat(r.unitPrice) || 0));
+      var f = fabMap[r.fabricId], c = clrMap[r.colorId];
+      if (!f || !c || w <= 0) return null;
+      return { f: f, c: c, w: w, rl: rl, p: p, lineTotal: round2(w * p), notes: String(r.notes || '').trim() };
+    }).filter(Boolean);
+    if (valid.length === 0) { ed.error = 'يرجى إدخال بند واحد صحيح بوزن أكبر من صفر.'; render(); return; }
+    if (!String(ed.partyName || '').trim()) { ed.error = 'يرجى إدخال وصف الجرد أو اسم المورّد/الزبون.'; render(); return; }
+
+    if (ed.type === 'sale' && status === 'posted') {
+      var avail = availMapForEditor(ed);
+      var req = {};
+      valid.forEach(function (v) { req[v.c.id] = round2((req[v.c.id] || 0) + v.w); });
+      var issues = [];
+      Object.keys(req).forEach(function (cid) {
+        var av = (avail[cid] ? avail[cid].w : 0);
+        if (req[cid] > av + 0.001) {
+          var c = clrMap[cid], f = fabMap[c.fabricId];
+          issues.push(f.name + ' (' + c.colorName + '): المطلوب ' + fmtNum(req[cid]) + ' كغ والمتوفر ' + fmtNum(av) + ' كغ');
+        }
+      });
+      if (issues.length > 0) { ed.error = 'لا يمكن ترحيل فاتورة البيع لعدم كفاية الرصيد:\n' + issues.join('\n'); render(); return; }
+    }
+
+    var invId = ed.existingId || makeId('inv');
+    var tW = round2(valid.reduce(function (a, v) { return a + v.w; }, 0));
+    var tR = valid.reduce(function (a, v) { return a + v.rl; }, 0);
+    var tA = round2(valid.reduce(function (a, v) { return a + v.lineTotal; }, 0));
+    var header = {
+      id: invId, ownerId: LOCAL_OWNER, type: ed.type, status: status,
+      invoiceNumber: ed.invoiceNumber.trim() || invId.toUpperCase().slice(0, 12),
+      date: ed.date || todayStr(), time: ed.time || nowTimeStr(),
+      partyName: ed.partyName.trim(), notes: (ed.notes || '').trim(),
+      totalWeight: tW, totalRolls: tR, totalAmount: tA, itemCount: valid.length
+    };
+    if (ed.existingId) {
+      state.db.invoices = state.db.invoices.map(function (i) { return i.id === invId ? header : i; });
+      state.db.invoiceItems = state.db.invoiceItems.filter(function (it) { return it.invoiceId !== invId; });
+    } else {
+      state.db.invoices.push(header);
+    }
+    valid.forEach(function (v) {
+      state.db.invoiceItems.push({
+        id: makeId('itm'), ownerId: LOCAL_OWNER, invoiceId: invId,
+        fabricId: v.f.id, fabricName: v.f.name, fabricCode: v.f.code,
+        colorId: v.c.id, colorName: v.c.colorName, colorHex: safeHex(v.c.hex),
+        weight: v.w, rolls: v.rl, unitPrice: v.p,
+        costPerKg: ed.type === 'sale' ? (Number(v.c.costPerKg) || 0) : v.p,
+        lineTotal: v.lineTotal, notes: v.notes
+      });
+    });
+    saveDb();
+    state.invEditor = null;
+    toast(ed.existingId ? 'تم حفظ تعديلات الفاتورة وتحديث المخزن.' : (status === 'posted' ? (ed.type === 'sale' ? 'تم ترحيل فاتورة البيع وخصم الكميات.' : 'تم حفظ وترحيل الفاتورة.') : 'تم حفظ المسودة.'));
+    render();
+  };
+
+  function viewInvoices(type) {
+    if (state.invEditor && state.invEditor.type === type) return viewInvoiceEditor();
+    var copy = type === 'opening'
+      ? { title: 'فواتير الرصيد الافتتاحي', sub: 'إدخال وتعديل جرد أول المدة ورأس السنة مع تحديد الوزن والعدد واللون والتكلفة.', btn: 'فاتورة رصيد افتتاحي جديدة', btnCls: 'btn-amber', party: 'وصف الجرد / المستودع', accent: 'text-amber' }
+      : type === 'purchase'
+      ? { title: 'فواتير إدخال المشتريات', sub: 'تسجيل فواتير شراء الأقمشة وإضافتها فوراً للمخزن مع إمكانية التعديل في أي وقت.', btn: 'فاتورة إدخال مشتريات جديدة', btnCls: 'btn-teal', party: 'المورّد', accent: 'text-teal' }
+      : { title: 'فواتير البيع والإخراج', sub: 'ترحيل فواتير البيع مع خصم الكميات المباعة تلقائياً والتحقق اللحظي من الرصيد المتوفر.', btn: 'ترحيل فاتورة بيع جديدة', btnCls: 'btn-rose', party: 'الزبون / العميل', accent: 'text-rose' };
+    var q = state.invSearch.trim().toLowerCase();
+    var list = state.db.invoices.filter(function (i) {
+      if (i.type !== type) return false;
+      if (state.invStatus !== 'all' && i.status !== state.invStatus) return false;
+      if (!q) return true;
+      return i.invoiceNumber.toLowerCase().indexOf(q) >= 0 || i.partyName.toLowerCase().indexOf(q) >= 0 || i.date.indexOf(q) >= 0;
+    }).sort(function (a, b) { return a.date !== b.date ? b.date.localeCompare(a.date) : String(b.time).localeCompare(String(a.time)); });
+    var tW = 0, tR = 0, tA = 0;
+    list.forEach(function (i) { if (i.status === 'posted') { tW += i.totalWeight; tR += i.totalRolls; tA += i.totalAmount; } });
+
+    return '<div class="stack">' +
+      '<div class="page-header"><div><h1 class="page-title">' + copy.title + '</h1><p class="page-sub">' + copy.sub + '</p></div>' +
+      '<div class="page-actions"><button class="btn btn-outline" onclick="exportInvoicesCsv(\'' + type + '\')">' + ICONS.dl + ' تصدير CSV</button>' +
+      '<button class="btn ' + copy.btnCls + '" onclick="startInvoiceEditor(\'' + type + '\')">' + ICONS.plus + ' ' + copy.btn + '</button></div></div>' +
+      '<div class="grid-3">' +
+      '<div class="kpi"><div><div class="kpi-label">إجمالي الوزن المرحّل</div><div class="kpi-value num">' + fmtNum(tW) + ' <span style="font-size:12px;font-family:var(--font);color:#64748b">كغ</span></div></div></div>' +
+      '<div class="kpi"><div><div class="kpi-label">إجمالي الأثواب</div><div class="kpi-value num">' + fmtInt(tR) + '</div></div></div>' +
+      '<div class="kpi"><div><div class="kpi-label">الإجمالي المالي المرحّل</div><div class="kpi-value num ' + copy.accent + '">' + fmtMoney(tA) + '</div></div></div></div>' +
+      '<div class="toolbar"><input class="input search-input" placeholder="ابحث برقم الفاتورة، التاريخ، أو الاسم..." value="' + esc(state.invSearch) + '" oninput="state.invSearch=this.value;render()" />' +
+      '<div class="seg-group">' +
+      [['all','الكل'],['posted','مرحّلة'],['draft','مسودة']].map(function (x) {
+        return '<button class="seg-btn' + (state.invStatus === x[0] ? ' active' : '') + '" onclick="state.invStatus=\'' + x[0] + '\';render()">' + x[1] + '</button>';
+      }).join('') + '</div></div>' +
+      '<div class="card">' +
+      (list.length === 0 ? '<div class="empty-state"><h3>لا توجد فواتير مسجلة</h3><p>اضغط على زر الإضافة أعلاه لإنشاء أول فاتورة.</p></div>' :
+        '<div class="table-wrap"><table><thead><tr><th>رقم الفاتورة</th><th>التاريخ والوقت</th><th>' + copy.party + '</th><th>الحالة</th><th class="num-col">الوزن (كغ)</th><th class="num-col">الأثواب</th><th class="num-col">الإجمالي</th><th class="center-col">إجراءات</th></tr></thead><tbody>' +
+        list.map(function (inv) {
+          return '<tr><td class="num text-indigo" style="font-weight:700">' + esc(inv.invoiceNumber) + '</td>' +
+            '<td class="num text-muted" style="font-size:12.5px">' + esc(inv.date) + ' · ' + esc(inv.time) + '</td>' +
+            '<td><strong>' + esc(inv.partyName) + '</strong>' + (inv.notes ? '<div class="page-sub" style="margin:0;font-size:11.5px">' + esc(inv.notes) + '</div>' : '') + '</td>' +
+            '<td style="font-size:12px;font-weight:700" class="' + (inv.status === 'posted' ? 'text-teal' : 'text-muted') + '">' + (inv.status === 'posted' ? 'مرحّلة للمخزن' : 'مسودة') + '</td>' +
+            '<td class="num-col num">' + fmtNum(inv.totalWeight) + '</td>' +
+            '<td class="num-col num">' + fmtInt(inv.totalRolls) + '</td>' +
+            '<td class="num-col num ' + copy.accent + '" style="font-weight:700">' + fmtMoney(inv.totalAmount) + '</td>' +
+            '<td class="center-col"><button class="btn-icon info" title="معاينة وطباعة" onclick="openPrintInvoice(\'' + inv.id + '\')">' + ICONS.print + '</button>' +
+            '<button class="btn-icon warn" title="تعديل" onclick="startInvoiceEditor(\'' + type + '\',\'' + inv.id + '\')">' + ICONS.edit + '</button>' +
+            '<button class="btn-icon danger" title="حذف" onclick="confirmDeleteInvoice(\'' + inv.id + '\')">' + ICONS.trash + '</button></td></tr>';
+        }).join('') + '</tbody></table></div>') +
+      '</div></div>';
+  }
+  window.exportInvoicesCsv = function (type) {
+    var list = state.db.invoices.filter(function (i) { return i.type === type; });
+    exportCsv('bitartex_' + type + '_' + todayStr() + '.csv',
+      ['رقم الفاتورة','النوع','الحالة','التاريخ','الوقت','الطرف','الوزن (كغ)','الأثواب','الإجمالي','ملاحظات'],
+      list.map(function (i) { return [i.invoiceNumber, typeLabel(i.type), i.status === 'posted' ? 'مرحّلة' : 'مسودة', i.date, i.time, i.partyName, i.totalWeight, i.totalRolls, i.totalAmount, i.notes]; }));
+  };
+  window.confirmDeleteInvoice = function (id) {
+    var inv = state.db.invoices.filter(function (i) { return i.id === id; })[0];
+    if (!inv) return;
+    showModal('<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal narrow" style="max-width:380px"><div class="modal-head"><strong>تأكيد حذف الفاتورة</strong></div><div class="modal-body" style="font-size:14px">هل تريد حذف الفاتورة <strong class="num">' + esc(inv.invoiceNumber) + '</strong>؟ سيتم تحديث أرصدة المخزن تلقائياً.</div><div class="modal-foot"><button class="btn btn-outline" onclick="closeModal()">إلغاء</button><button class="btn btn-rose" onclick="doDeleteInvoice(\'' + id + '\')">حذف نهائياً</button></div></div></div>');
+  };
+  window.doDeleteInvoice = function (id) {
+    state.db.invoices = state.db.invoices.filter(function (i) { return i.id !== id; });
+    state.db.invoiceItems = state.db.invoiceItems.filter(function (it) { return it.invoiceId !== id; });
+    saveDb(); closeModal(); toast('تم حذف الفاتورة وتحديث الأرصدة.'); render();
+  };
+  window.openPrintInvoice = function (id) {
+    var inv = state.db.invoices.filter(function (i) { return i.id === id; })[0];
+    if (!inv) return;
+    var rel = state.db.invoiceItems.filter(function (it) { return it.invoiceId === id; });
+    showModal(
+      '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="modal wide">' +
+      '<div class="modal-head no-print"><strong>معاينة وطباعة الفاتورة — <span class="num">' + esc(inv.invoiceNumber) + '</span></strong>' +
+      '<div style="display:flex;gap:8px"><button class="btn btn-primary btn-sm" onclick="window.print()">' + ICONS.print + ' طباعة A4</button><button class="btn btn-outline btn-sm" onclick="closeModal()">إغلاق</button></div></div>' +
+      '<div class="modal-body" style="padding:28px;gap:18px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #e2e8f0;padding-bottom:14px">' +
+      '<div><h2 style="font-size:21px;font-weight:800;color:#1b2559">' + esc(state.db.workspace.companyName) + '</h2><div class="page-sub">فاتورة ' + typeLabel(inv.type) + '</div></div>' +
+      '<div style="text-align:left;font-size:13px"><div><strong>رقم: <span class="num">' + esc(inv.invoiceNumber) + '</span></strong></div><div class="text-muted">التاريخ: <span class="num">' + esc(inv.date) + '</span> · الوقت: <span class="num">' + esc(inv.time) + '</span></div></div></div>' +
+      '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;font-size:13.5px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px">' +
+      '<div><strong>' + (inv.type === 'opening' ? 'البيان:' : inv.type === 'purchase' ? 'المورّد:' : 'الزبون:') + '</strong> ' + esc(inv.partyName) + '</div>' +
+      '<div><strong>عدد البنود:</strong> <span class="num">' + rel.length + '</span></div>' +
+      (inv.notes ? '<div style="width:100%;color:#475569"><strong>ملاحظات:</strong> ' + esc(inv.notes) + '</div>' : '') + '</div>' +
+      '<div class="table-wrap"><table><thead><tr><th>#</th><th>الصنف</th><th>اللون</th><th class="num-col">الوزن (كغ)</th><th class="num-col">الأثواب</th><th class="num-col">السعر</th><th class="num-col">الإجمالي</th></tr></thead><tbody>' +
+      rel.map(function (it, idx) {
+        return '<tr><td class="num text-muted">' + (idx + 1) + '</td><td><strong>' + esc(it.fabricName) + '</strong><div class="num text-muted" style="font-size:11px">' + esc(it.fabricCode) + '</div></td>' +
+          '<td><span class="inline-color"><span class="swatch" style="background:' + safeHex(it.colorHex) + '"></span>' + esc(it.colorName) + '</span></td>' +
+          '<td class="num-col num">' + fmtNum(it.weight) + '</td><td class="num-col num">' + fmtInt(it.rolls) + '</td>' +
+          '<td class="num-col num">' + fmtMoney(it.unitPrice) + '</td><td class="num-col num" style="font-weight:700">' + fmtMoney(it.lineTotal) + '</td></tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;border-top:2px solid #0f172a;padding-top:12px;font-size:14px">' +
+      '<div>الوزن: <strong class="num">' + fmtNum(inv.totalWeight) + ' كغ</strong> · الأثواب: <strong class="num">' + fmtInt(inv.totalRolls) + '</strong></div>' +
+      '<div style="font-size:18px;font-weight:800;color:#1b2559">المجموع: <span class="num">' + fmtMoney(inv.totalAmount) + '</span></div></div>' +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:32px;padding-top:34px;font-size:12px;color:#64748b;text-align:center"><div style="border-top:1px dashed #cbd5e1;padding-top:6px">توقيع أمين المستودع</div><div style="border-top:1px dashed #cbd5e1;padding-top:6px">توقيع المستلم / المحاسب</div></div>' +
+      '</div></div></div>'
+    );
+  };
+
+  /* ---- PAGE 6: Live Inventory ---- */
+  function viewInventory() {
+    var rows = computeStockRows();
+    var cats = ['الكل'].concat(rows.map(function (r) { return r.category; }).filter(function (v, i, a) { return a.indexOf(v) === i; }));
+    var q = state.stockSearch.trim().toLowerCase();
+    var fil = rows.filter(function (r) {
+      if (state.stockCat !== 'الكل' && r.category !== state.stockCat) return false;
+      if (state.stockStatus !== 'all' && r.status !== state.stockStatus) return false;
+      if (!q) return true;
+      return r.fabricName.toLowerCase().indexOf(q) >= 0 || r.fabricCode.toLowerCase().indexOf(q) >= 0 || r.colorName.toLowerCase().indexOf(q) >= 0;
+    });
+    var t = { ow: 0, or: 0, pw: 0, pr: 0, sw: 0, sr: 0, cw: 0, cr: 0 };
+    fil.forEach(function (r) { t.ow += r.openingWeight; t.or += r.openingRolls; t.pw += r.purchasedWeight; t.pr += r.purchasedRolls; t.sw += r.soldWeight; t.sr += r.soldRolls; t.cw += r.currentWeight; t.cr += r.currentRolls; });
+
+    return '<div class="stack">' +
+      '<div class="print-only" style="border-bottom:2px solid #0f172a;padding-bottom:10px;margin-bottom:10px"><h2>' + esc(state.db.workspace.companyName) + ' — جرد المخزن اللحظي</h2><div class="num">' + todayStr() + '</div></div>' +
+      '<div class="page-header no-print"><div><h1 class="page-title">جرد المخزن اللحظي</h1><p class="page-sub">الأرصدة الفعلية حتى هذه اللحظة: الافتتاحي + المشتريات − المبيعات (اضغط على أي سطر لفتح كشف حركته).</p></div>' +
+      '<div class="page-actions"><button class="btn btn-outline" onclick="exportStockCsv()">' + ICONS.dl + ' تصدير CSV</button><button class="btn btn-primary" onclick="window.print()">' + ICONS.print + ' طباعة الجرد</button></div></div>' +
+      '<div class="toolbar no-print"><input class="input search-input" placeholder="ابحث بالصنف أو الرمز أو اللون..." value="' + esc(state.stockSearch) + '" oninput="state.stockSearch=this.value;render()" />' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+      '<select class="select" style="width:auto" onchange="state.stockCat=this.value;render()">' + cats.map(function (c) { return '<option' + (state.stockCat === c ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
+      '<div class="seg-group">' + [['all','الكل'],['ok','متوفر'],['low','منخفض'],['out','نافذ']].map(function (x) { return '<button class="seg-btn' + (state.stockStatus === x[0] ? ' active' : '') + '" onclick="state.stockStatus=\'' + x[0] + '\';render()">' + x[1] + '</button>'; }).join('') + '</div></div></div>' +
+      '<div class="card"><div class="table-wrap"><table><thead><tr><th>الصنف</th><th>اللون</th><th class="num-col">افتتاحي (كغ/ثوب)</th><th class="num-col">مشتريات (كغ/ثوب)</th><th class="num-col">مبيعات (كغ/ثوب)</th><th class="num-col col-highlight">الرصيد (كغ)</th><th class="num-col col-highlight">الأثواب</th><th class="num-col">متوسط الثوب</th><th>الحالة</th></tr></thead><tbody>' +
+      (fil.length === 0 ? '<tr><td colspan="9" class="empty-state">لا توجد أصناف أو ألوان مطابقة.</td></tr>' :
+        fil.map(function (r) {
+          var stTxt = r.status === 'ok' ? '<span class="text-teal" style="font-weight:700">متوفر</span>' : r.status === 'low' ? '<span class="text-amber" style="font-weight:700">منخفض</span>' : '<span class="text-rose" style="font-weight:700">نافذ</span>';
+          return '<tr class="clickable" onclick="jumpToLedger(\'' + r.fabricId + '\',\'' + r.colorId + '\')">' +
+            '<td><strong>' + esc(r.fabricName) + '</strong><div class="page-sub" style="margin:0;font-size:11.5px"><span class="num">' + esc(r.fabricCode) + '</span> · ' + esc(r.category) + '</div></td>' +
+            '<td><span class="inline-color"><span class="swatch" style="background:' + r.hex + '"></span>' + esc(r.colorName) + '</span></td>' +
+            '<td class="num-col num text-muted">' + fmtNum(r.openingWeight) + ' / ' + fmtInt(r.openingRolls) + '</td>' +
+            '<td class="num-col num text-teal">+' + fmtNum(r.purchasedWeight) + ' / ' + fmtInt(r.purchasedRolls) + '</td>' +
+            '<td class="num-col num text-rose">-' + fmtNum(r.soldWeight) + ' / ' + fmtInt(r.soldRolls) + '</td>' +
+            '<td class="num-col num col-highlight" style="font-weight:800;color:#1b2559">' + fmtNum(r.currentWeight) + '</td>' +
+            '<td class="num-col num col-highlight" style="font-weight:700">' + fmtInt(r.currentRolls) + '</td>' +
+            '<td class="num-col num text-muted">' + (r.avgRollWeight > 0 ? fmtNum(r.avgRollWeight) + ' كغ' : '—') + '</td>' +
+            '<td style="font-size:12.5px">' + stTxt + '</td></tr>';
+        }).join('')) +
+      '</tbody>' + (fil.length > 0 ? '<tfoot><tr><td colspan="2">الإجمالي (' + fil.length + ' لون)</td><td class="num-col num">' + fmtNum(t.ow) + ' / ' + fmtInt(t.or) + '</td><td class="num-col num" style="color:#5eead4">+' + fmtNum(t.pw) + ' / ' + fmtInt(t.pr) + '</td><td class="num-col num" style="color:#fda4af">-' + fmtNum(t.sw) + ' / ' + fmtInt(t.sr) + '</td><td class="num-col num" style="color:#fcd34d">' + fmtNum(t.cw) + '</td><td class="num-col num" style="color:#fcd34d">' + fmtInt(t.cr) + '</td><td colspan="2"></td></tr></tfoot>' : '') +
+      '</table></div></div></div>';
+  }
+  window.jumpToLedger = function (fid, cid) { state.ledgerFabricId = fid; state.ledgerColorId = cid; goPage('ledger'); };
+  window.exportStockCsv = function () {
+    var rows = computeStockRows();
+    exportCsv('bitartex_inventory_' + todayStr() + '.csv',
+      ['رمز الصنف','الصنف','الفئة','اللون','افتتاحي كغ','افتتاحي أثواب','مشتريات كغ','مشتريات أثواب','مبيعات كغ','مبيعات أثواب','الرصيد كغ','الأثواب','متوسط الثوب','الحالة'],
+      rows.map(function (r) { return [r.fabricCode, r.fabricName, r.category, r.colorName, r.openingWeight, r.openingRolls, r.purchasedWeight, r.purchasedRolls, r.soldWeight, r.soldRolls, r.currentWeight, r.currentRolls, r.avgRollWeight, r.status === 'ok' ? 'متوفر' : r.status === 'low' ? 'منخفض' : 'نافذ']; }));
+  };
+
+  /* ---- PAGE 7: Valuation ---- */
+  function viewValuation() {
+    var rows = computeStockRows();
+    var q = state.valSearch.trim().toLowerCase();
+    var fil = rows.filter(function (r) { return !q || r.fabricName.toLowerCase().indexOf(q) >= 0 || r.colorName.toLowerCase().indexOf(q) >= 0 || r.category.toLowerCase().indexOf(q) >= 0; });
+    var cVal = 0, sVal = 0, wt = 0;
+    fil.forEach(function (r) { if (r.currentWeight > 0) wt += r.currentWeight; cVal += r.stockValueAtCost; sVal += r.stockValueAtSale; });
+    var profit = round2(sVal - cVal);
+    var catMap = {};
+    rows.forEach(function (r) {
+      if (!catMap[r.category]) catMap[r.category] = { name: r.category, c: 0, s: 0 };
+      catMap[r.category].c = round2(catMap[r.category].c + r.stockValueAtCost);
+      catMap[r.category].s = round2(catMap[r.category].s + r.stockValueAtSale);
+    });
+    var cats = Object.keys(catMap).map(function (k) { return catMap[k]; });
+
+    return '<div class="stack">' +
+      '<div class="page-header"><div><h1 class="page-title">حساب تكلفة الأقمشة وقيمة المخزون</h1><p class="page-sub">عدّل تكلفة الكيلو وسعر البيع مباشرةً لمعرفة إجمالي قيمة البضاعة الموجودة والأرباح المتوقعة.</p></div>' +
+      '<button class="btn btn-outline" onclick="exportValuationCsv()">' + ICONS.dl + ' تصدير التقييم CSV</button></div>' +
+      '<div class="grid-4">' +
+      '<div class="kpi"><div><div class="kpi-label">قيمة المخزون بالتكلفة</div><div class="kpi-value num text-sky">' + fmtMoney(cVal) + '</div></div></div>' +
+      '<div class="kpi"><div><div class="kpi-label">القيمة البيعية المتوقعة</div><div class="kpi-value num text-indigo">' + fmtMoney(sVal) + '</div></div></div>' +
+      '<div class="kpi"><div><div class="kpi-label">الربح المتوقع</div><div class="kpi-value num text-teal">' + fmtMoney(profit) + '</div><div class="kpi-sub">الهامش: <span class="num">' + (cVal > 0 ? fmtNum((profit / cVal) * 100, 1) : '0.0') + '%</span></div></div></div>' +
+      '<div class="kpi"><div><div class="kpi-label">الوزن المقيّم</div><div class="kpi-value num">' + fmtNum(wt) + ' <span style="font-size:12px;font-family:var(--font);color:#64748b">كغ</span></div></div></div></div>' +
+      (cats.length > 0 ? '<div class="card card-pad"><div class="card-title" style="margin-bottom:10px">توزيع قيمة المخزون حسب الفئة</div>' +
+        svgBarChart(cats.map(function (c) { return c.name; }), [{ name: 'القيمة بالتكلفة', color: '#0284C7', values: cats.map(function (c) { return c.c; }) }, { name: 'القيمة البيعية', color: '#0D9488', values: cats.map(function (c) { return c.s; }) }], 220) + '</div>' : '') +
+      '<div class="toolbar"><input class="input search-input" placeholder="ابحث لتعديل تكلفة صنف أو لون..." value="' + esc(state.valSearch) + '" oninput="state.valSearch=this.value;render()" /></div>' +
+      '<div class="card"><div class="table-wrap"><table><thead><tr><th>الصنف</th><th>اللون</th><th class="num-col">الوزن</th><th class="num-col">تكلفة الكيلو</th><th class="num-col">متوسط الشراء</th><th class="num-col">سعر البيع</th><th class="num-col">القيمة بالتكلفة</th><th class="num-col">القيمة البيعية</th><th class="center-col">تعديل</th></tr></thead><tbody>' +
+      (fil.length === 0 ? '<tr><td colspan="9" class="empty-state">لا توجد أصناف لتقييمها.</td></tr>' :
+        fil.map(function (r) {
+          var isEd = state.valEditId === r.colorId;
+          return '<tr><td><strong>' + esc(r.fabricName) + '</strong><div class="page-sub" style="margin:0;font-size:11.5px">' + esc(r.category) + '</div></td>' +
+            '<td><span class="inline-color"><span class="swatch" style="background:' + r.hex + '"></span>' + esc(r.colorName) + '</span></td>' +
+            '<td class="num-col num">' + fmtNum(r.currentWeight) + ' كغ</td>' +
+            '<td class="num-col">' + (isEd ? '<input id="edValCost" type="number" step="0.01" min="0" class="input num" style="width:92px;padding:5px 8px" value="' + r.costPerKg + '"/>' : '<span class="num text-sky" style="font-weight:700">' + fmtMoney(r.costPerKg) + '</span>') + '</td>' +
+            '<td class="num-col num text-muted">' + fmtMoney(r.weightedAvgCost) + '</td>' +
+            '<td class="num-col">' + (isEd ? '<input id="edValSale" type="number" step="0.01" min="0" class="input num" style="width:92px;padding:5px 8px" value="' + r.salePricePerKg + '"/>' : '<span class="num text-indigo" style="font-weight:700">' + fmtMoney(r.salePricePerKg) + '</span>') + '</td>' +
+            '<td class="num-col num" style="font-weight:800">' + fmtMoney(r.stockValueAtCost) + '</td>' +
+            '<td class="num-col num text-teal" style="font-weight:700">' + fmtMoney(r.stockValueAtSale) + '</td>' +
+            '<td class="center-col">' + (isEd ? '<button class="btn btn-teal btn-sm" onclick="saveValEdit(\'' + r.colorId + '\')">حفظ</button> <button class="btn btn-outline btn-sm" onclick="state.valEditId=null;render()">إلغاء</button>' : '<button class="btn btn-soft btn-sm" onclick="state.valEditId=\'' + r.colorId + '\';render()">تسعير</button>') + '</td></tr>';
+        }).join('')) + '</tbody></table></div></div></div>';
+  }
+  window.saveValEdit = function (cid) {
+    var c = Math.max(0, round2(parseFloat(document.getElementById('edValCost').value) || 0));
+    var s = Math.max(0, round2(parseFloat(document.getElementById('edValSale').value) || 0));
+    state.db.fabricColors = state.db.fabricColors.map(function (x) { return x.id === cid ? Object.assign({}, x, { costPerKg: c, salePricePerKg: s }) : x; });
+    saveDb(); state.valEditId = null; toast('تم تحديث التكلفة وسعر البيع.'); render();
+  };
+  window.exportValuationCsv = function () {
+    exportCsv('bitartex_valuation_' + todayStr() + '.csv',
+      ['الصنف','الفئة','اللون','الوزن','تكلفة الكيلو','متوسط الشراء','سعر البيع','قيمة التكلفة','القيمة البيعية'],
+      computeStockRows().map(function (r) { return [r.fabricName, r.category, r.colorName, r.currentWeight, r.costPerKg, r.weightedAvgCost, r.salePricePerKg, r.stockValueAtCost, r.stockValueAtSale]; }));
+  };
+
+  /* ---- PAGE 8: Ledger ---- */
+  function viewLedger() {
+    if (!state.ledgerFabricId && state.db.fabrics.length > 0) state.ledgerFabricId = state.db.fabrics[0].id;
+    var availClrs = state.db.fabricColors.filter(function (c) { return c.fabricId === state.ledgerFabricId; });
+    if (availClrs.length > 0 && !availClrs.some(function (c) { return c.id === state.ledgerColorId; })) state.ledgerColorId = availClrs[0].id;
+    var fab = state.db.fabrics.filter(function (f) { return f.id === state.ledgerFabricId; })[0];
+    var clr = state.db.fabricColors.filter(function (c) { return c.id === state.ledgerColorId; })[0];
+    var led = clr ? computeLedger(clr.id, state.ledgerFrom, state.ledgerTo) : null;
+
+    return '<div class="stack">' +
+      '<div class="print-only" style="border-bottom:2px solid #0f172a;padding-bottom:10px"><h2>' + esc(state.db.workspace.companyName) + ' — كشف حركة الصنف واللون</h2><div>' + esc(fab ? fab.name : '') + ' — ' + esc(clr ? clr.colorName : '') + '</div></div>' +
+      '<div class="page-header no-print"><div><h1 class="page-title">كشف حركة كل صنف ولون</h1><p class="page-sub">تتبع جميع عمليات الرصيد الافتتاحي والإدخال والبيع والرصيد التراكمي.</p></div>' +
+      '<div class="page-actions"><button class="btn btn-outline" ' + (!led ? 'disabled' : '') + ' onclick="exportLedgerCsv()">' + ICONS.dl + ' تصدير CSV</button><button class="btn btn-primary" onclick="window.print()">' + ICONS.print + ' طباعة الكشف</button></div></div>' +
+      '<div class="card card-pad grid-4 no-print">' +
+      '<div class="field"><label>الصنف الأساسي</label><select class="select" onchange="state.ledgerFabricId=this.value;state.ledgerColorId=\'\';render()">' + state.db.fabrics.map(function (f) { return '<option value="' + f.id + '"' + (f.id === state.ledgerFabricId ? ' selected' : '') + '>' + esc(f.name) + ' (' + esc(f.code) + ')</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label>اللون</label><select class="select" onchange="state.ledgerColorId=this.value;render()">' + availClrs.map(function (c) { return '<option value="' + c.id + '"' + (c.id === state.ledgerColorId ? ' selected' : '') + '>' + esc(c.colorName) + ' (' + esc(c.colorCode) + ')</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label>من تاريخ (اختياري)</label><input type="date" class="input num" value="' + esc(state.ledgerFrom) + '" onchange="state.ledgerFrom=this.value;render()" /></div>' +
+      '<div class="field"><label>إلى تاريخ (اختياري)</label><input type="date" class="input num" value="' + esc(state.ledgerTo) + '" onchange="state.ledgerTo=this.value;render()" /></div></div>' +
+      (clr && fab && led ?
+        '<div class="card card-pad" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:14px">' +
+        '<div class="inline-color" style="gap:12px"><span class="swatch-lg" style="background:' + safeHex(clr.hex) + '"></span><div><div style="font-size:18px;font-weight:800">' + esc(fab.name) + ' — ' + esc(clr.colorName) + '</div><div class="page-sub">الرمز: <span class="num">' + esc(fab.code) + '</span> · رمز اللون: <span class="num">' + esc(clr.colorCode) + '</span> · التكلفة: <span class="num">' + fmtMoney(clr.costPerKg) + '</span></div></div></div>' +
+        '<div style="display:flex;flex-wrap:wrap;gap:22px;font-size:13.5px">' +
+        '<div><div class="page-sub" style="margin:0">إجمالي الوارد</div><strong class="num text-teal">+' + fmtNum(led.totalInWeight) + ' كغ (' + fmtInt(led.totalInRolls) + ')</strong></div>' +
+        '<div><div class="page-sub" style="margin:0">إجمالي الصادر</div><strong class="num text-rose">-' + fmtNum(led.totalOutWeight) + ' كغ (' + fmtInt(led.totalOutRolls) + ')</strong></div>' +
+        '<div style="border-right:1px solid #e2e8f0;padding-right:16px"><div class="page-sub" style="margin:0">الرصيد الختامي</div><strong class="num" style="font-size:18px;color:#1b2559">' + fmtNum(led.closingWeight) + ' كغ (' + fmtInt(led.closingRolls) + ' ثوب)</strong></div></div></div>' +
+        '<div class="card"><div class="table-wrap"><table><thead><tr><th>التاريخ والوقت</th><th>رقم الفاتورة</th><th>النوع</th><th>الطرف / البيان</th><th class="num-col">وارد (كغ/ثوب)</th><th class="num-col">صادر (كغ/ثوب)</th><th class="num-col">السعر</th><th class="num-col col-highlight">الرصيد بعد الحركة</th></tr></thead><tbody>' +
+        (state.ledgerFrom && (led.priorWeight !== 0 || led.priorRolls !== 0) ? '<tr style="background:#fffbeb;font-weight:700"><td colspan="7">رصيد سابق مرحّل قبل ' + esc(state.ledgerFrom) + '</td><td class="num-col num">' + fmtNum(led.priorWeight) + ' كغ (' + fmtInt(led.priorRolls) + ')</td></tr>' : '') +
+        (led.entries.length === 0 ? '<tr><td colspan="8" class="empty-state">لا توجد حركات مسجلة لهذا الصنف واللون ضمن الفترة المحددة.</td></tr>' :
+          led.entries.map(function (e) {
+            var cls = e.type === 'opening' ? 'text-amber' : e.type === 'purchase' ? 'text-teal' : 'text-rose';
+            return '<tr><td class="num text-muted" style="font-size:12px">' + esc(e.date) + ' · ' + esc(e.time) + '</td>' +
+              '<td class="num" style="font-weight:700">' + esc(e.invoiceNumber) + '</td>' +
+              '<td class="' + cls + '" style="font-weight:700;font-size:12px">' + typeLabel(e.type) + '</td>' +
+              '<td><strong>' + esc(e.partyName) + '</strong>' + (e.notes ? '<div class="page-sub" style="margin:0;font-size:11.5px">' + esc(e.notes) + '</div>' : '') + '</td>' +
+              '<td class="num-col num text-teal" style="font-weight:700">' + (e.inWeight > 0 ? '+' + fmtNum(e.inWeight) + ' / ' + fmtInt(e.inRolls) : '—') + '</td>' +
+              '<td class="num-col num text-rose" style="font-weight:700">' + (e.outWeight > 0 ? '-' + fmtNum(e.outWeight) + ' / ' + fmtInt(e.outRolls) : '—') + '</td>' +
+              '<td class="num-col num text-muted">' + fmtMoney(e.unitPrice) + '</td>' +
+              '<td class="num-col num col-highlight" style="font-weight:800;color:#1b2559">' + fmtNum(e.balanceWeight) + ' كغ (' + fmtInt(e.balanceRolls) + ')</td></tr>';
+          }).join('')) + '</tbody></table></div></div>'
+        : '<div class="card empty-state">قم بتعريف صنف ولون أولاً لعرض كشف حركته.</div>') +
+      '</div>';
+  }
+  window.exportLedgerCsv = function () {
+    var fab = state.db.fabrics.filter(function (f) { return f.id === state.ledgerFabricId; })[0];
+    var clr = state.db.fabricColors.filter(function (c) { return c.id === state.ledgerColorId; })[0];
+    if (!fab || !clr) return;
+    var led = computeLedger(clr.id, state.ledgerFrom, state.ledgerTo);
+    exportCsv('bitartex_ledger_' + fab.code + '_' + clr.colorCode + '.csv',
+      ['التاريخ','الوقت','رقم الفاتورة','النوع','الطرف','وارد كغ','وارد أثواب','صادر كغ','صادر أثواب','الرصيد كغ','الرصيد أثواب','السعر'],
+      led.entries.map(function (e) { return [e.date, e.time, e.invoiceNumber, typeLabel(e.type), e.partyName, e.inWeight, e.inRolls, e.outWeight, e.outRolls, e.balanceWeight, e.balanceRolls, e.unitPrice]; }));
+  };
+
+  /* ---- PAGE 9: Monthly Reports ---- */
+  function viewReports() {
+    var fy = state.db.workspace.fiscalYear || new Date().getFullYear();
+    if (!state.reportYear) state.reportYear = fy;
+    var yrSet = {}; yrSet[fy] = true; yrSet[new Date().getFullYear()] = true;
+    state.db.invoices.forEach(function (i) { var y = parseInt(String(i.date).slice(0, 4), 10); if (y >= 2000) yrSet[y] = true; });
+    var years = Object.keys(yrSet).map(Number).sort(function (a, b) { return b - a; });
+    var stats = computeMonthly(state.reportYear);
+    var tot = { oa: 0, ow: 0, pa: 0, pw: 0, sa: 0, sw: 0, cogs: 0, pr: 0, n: 0 };
+    stats.forEach(function (m) { tot.oa += m.openingAmount; tot.ow += m.openingWeight; tot.pa += m.purchaseAmount; tot.pw += m.purchaseWeight; tot.sa += m.saleAmount; tot.sw += m.saleWeight; tot.cogs += m.cogsAmount; tot.pr += m.grossProfit; tot.n += m.invoiceCount; });
+    var catMap = {};
+    computeStockRows().forEach(function (r) { if (r.stockValueAtCost > 0) catMap[r.category] = round2((catMap[r.category] || 0) + r.stockValueAtCost); });
+    var pieData = Object.keys(catMap).map(function (k) { return { name: k, value: catMap[k] }; });
+
+    return '<div class="stack">' +
+      '<div class="print-only" style="border-bottom:2px solid #0f172a;padding-bottom:10px"><h2>' + esc(state.db.workspace.companyName) + ' — التقرير الشهري لعام ' + state.reportYear + '</h2></div>' +
+      '<div class="page-header no-print"><div><h1 class="page-title">التقارير الشهرية</h1><p class="page-sub">إجمالي المشتريات والمبيعات والأوزان والأرباح التقديرية لكل شهر.</p></div>' +
+      '<div class="page-actions"><select class="select num" style="width:auto;font-weight:700" onchange="state.reportYear=Number(this.value);render()">' + years.map(function (y) { return '<option value="' + y + '"' + (y === state.reportYear ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select>' +
+      '<button class="btn btn-outline" onclick="exportReportsCsv()">' + ICONS.dl + ' تصدير CSV</button><button class="btn btn-primary" onclick="window.print()">' + ICONS.print + ' طباعة</button></div></div>' +
+      '<div class="grid-4">' +
+      '<div class="kpi"><div><div class="kpi-label">مشتريات السنة</div><div class="kpi-value num text-teal">' + fmtMoney(tot.pa) + '</div><div class="kpi-sub num">' + fmtNum(tot.pw) + ' كغ</div></div></div>' +
+      '<div class="kpi"><div><div class="kpi-label">مبيعات السنة</div><div class="kpi-value num text-rose">' + fmtMoney(tot.sa) + '</div><div class="kpi-sub num">' + fmtNum(tot.sw) + ' كغ</div></div></div>' +
+      '<div class="kpi"><div><div class="kpi-label">مجمل الربح التقديري</div><div class="kpi-value num text-indigo">' + fmtMoney(tot.pr) + '</div><div class="kpi-sub">تكلفة المباع: <span class="num">' + fmtMoney(tot.cogs) + '</span></div></div></div>' +
+      '<div class="kpi"><div><div class="kpi-label">الرصيد الافتتاحي</div><div class="kpi-value num text-amber">' + fmtMoney(tot.oa) + '</div><div class="kpi-sub num">' + fmtNum(tot.ow) + ' كغ</div></div></div></div>' +
+      '<div class="grid-2-1">' +
+      '<div class="card card-pad"><div class="card-title" style="margin-bottom:10px">الأداء الشهري (' + state.reportYear + ')</div>' +
+      svgBarChart(stats.map(function (m) { return 'ش' + m.month; }), [{ name: 'المشتريات', color: '#0D9488', values: stats.map(function (m) { return m.purchaseAmount; }) }, { name: 'المبيعات', color: '#E11D48', values: stats.map(function (m) { return m.saleAmount; }) }, { name: 'الربح', color: '#3B4CCA', values: stats.map(function (m) { return m.grossProfit; }) }], 245) + '</div>' +
+      '<div class="card card-pad"><div class="card-title" style="margin-bottom:12px">توزيع قيمة المخزون الحالي</div>' + svgDonutChart(pieData) + '</div></div>' +
+      '<div class="card"><div class="table-wrap"><table><thead><tr><th>الشهر</th><th class="num-col">الفواتير</th><th class="num-col">الافتتاحي</th><th class="num-col">مشتريات (كغ)</th><th class="num-col">قيمة المشتريات</th><th class="num-col">مبيعات (كغ)</th><th class="num-col">قيمة المبيعات</th><th class="num-col">الربح التقديري</th></tr></thead><tbody>' +
+      stats.map(function (m) {
+        return '<tr><td><strong>' + esc(m.label) + '</strong></td><td class="num-col num text-muted">' + m.invoiceCount + '</td>' +
+          '<td class="num-col num text-amber">' + (m.openingAmount > 0 ? fmtMoney(m.openingAmount) : '—') + '</td>' +
+          '<td class="num-col num">' + fmtNum(m.purchaseWeight) + '</td><td class="num-col num text-teal" style="font-weight:700">' + fmtMoney(m.purchaseAmount) + '</td>' +
+          '<td class="num-col num">' + fmtNum(m.saleWeight) + '</td><td class="num-col num text-rose" style="font-weight:700">' + fmtMoney(m.saleAmount) + '</td>' +
+          '<td class="num-col num ' + (m.grossProfit >= 0 ? 'text-indigo' : 'text-rose') + '" style="font-weight:700">' + fmtMoney(m.grossProfit) + '</td></tr>';
+      }).join('') +
+      '</tbody><tfoot><tr><td>الإجمالي السنوي</td><td class="num-col num">' + tot.n + '</td><td class="num-col num" style="color:#fcd34d">' + fmtMoney(tot.oa) + '</td><td class="num-col num">' + fmtNum(tot.pw) + '</td><td class="num-col num" style="color:#5eead4">' + fmtMoney(tot.pa) + '</td><td class="num-col num">' + fmtNum(tot.sw) + '</td><td class="num-col num" style="color:#fda4af">' + fmtMoney(tot.sa) + '</td><td class="num-col num" style="color:#fcd34d">' + fmtMoney(tot.pr) + '</td></tr></tfoot></table></div></div></div>';
+  }
+  window.exportReportsCsv = function () {
+    var yr = state.reportYear || state.db.workspace.fiscalYear;
+    exportCsv('bitartex_monthly_' + yr + '.csv',
+      ['الشهر','عدد الفواتير','الافتتاحي كغ','قيمة الافتتاحي','مشتريات كغ','قيمة المشتريات','مبيعات كغ','قيمة المبيعات','تكلفة المبيعات','الربح التقديري'],
+      computeMonthly(yr).map(function (m) { return [m.label, m.invoiceCount, m.openingWeight, m.openingAmount, m.purchaseWeight, m.purchaseAmount, m.saleWeight, m.saleAmount, m.cogsAmount, m.grossProfit]; }));
+  };
+
+  /* ---- PAGE 10: Backup & Settings ---- */
+  function viewBackup() {
+    var ws = state.db.workspace;
+    return '<div class="stack">' +
+      '<div class="page-header"><div><h1 class="page-title">النسخ الاحتياطي والاستعادة</h1><p class="page-sub">تُحفظ جميع البيانات محلياً على هذا الكمبيوتر بدون إنترنت ودون الحاجة لحساب. احفظ نسخة JSON دورياً للأمان.</p></div></div>' +
+      '<div class="grid-2">' +
+      '<div class="card card-pad stack"><div class="card-title">تصدير نسخة احتياطية كاملة (JSON)</div>' +
+      '<p class="page-sub" style="margin:0;font-size:13.5px">تشمل جميع الأصناف والألوان والتكاليف والفواتير وبنود الحركات وإعدادات الشركة.</p>' +
+      '<div class="grid-4" style="gap:10px;text-align:center">' +
+      '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px"><div class="num" style="font-weight:800;font-size:18px">' + state.db.fabrics.length + '</div><div class="page-sub" style="margin:0">صنف</div></div>' +
+      '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px"><div class="num" style="font-weight:800;font-size:18px">' + state.db.fabricColors.length + '</div><div class="page-sub" style="margin:0">لون</div></div>' +
+      '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px"><div class="num" style="font-weight:800;font-size:18px">' + state.db.invoices.length + '</div><div class="page-sub" style="margin:0">فاتورة</div></div>' +
+      '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px"><div class="num" style="font-weight:800;font-size:18px">' + state.db.invoiceItems.length + '</div><div class="page-sub" style="margin:0">بند</div></div></div>' +
+      '<div class="page-actions"><button class="btn btn-primary" onclick="downloadJsonBackup()">' + ICONS.dl + ' تنزيل نسخة احتياطية JSON</button>' +
+      '<button class="btn btn-outline" onclick="exportCatalogCsv()">تصدير دليل الأصناف CSV</button></div></div>' +
+
+      '<div class="card card-pad stack"><div class="card-title">استعادة البيانات أو إعادة التهيئة</div>' +
+      '<p class="page-sub" style="margin:0;font-size:13.5px">اختر ملف JSON محفوظ مسبقاً لاسترجاع كامل بيانات المخزن فوراً.</p>' +
+      '<input id="backupFileInput" type="file" accept=".json,application/json" style="display:none" onchange="handleBackupFile(event)" />' +
+      '<div class="page-actions">' +
+      '<button class="btn btn-teal" onclick="document.getElementById(\'backupFileInput\').click()">اختيار ملف للاستعادة</button>' +
+      '<button class="btn btn-amber-soft" onclick="seedStarter()">إضافة عينة أقمشة تجريبية</button>' +
+      '<button class="btn btn-danger-soft" onclick="confirmResetDb()">' + ICONS.trash + ' مسح البيانات المحلية</button>' +
+      '</div></div></div>' +
+
+      '<form class="card card-pad stack" onsubmit="saveSettingsForm(event)">' +
+      '<div><div class="card-title">إعدادات الشركة والسنة المالية</div><div class="page-sub">تظهر هذه البيانات في ترويسة الفواتير المطبوعة والتقارير.</div></div>' +
+      '<div class="grid-4">' +
+      '<div class="field"><label>اسم الشركة</label><input id="wsCompany" class="input" required value="' + esc(ws.companyName) + '" /></div>' +
+      '<div class="field"><label>اسم أمين المستودع</label><input id="wsUser" class="input" required value="' + esc(ws.displayName) + '" /></div>' +
+      '<div class="field"><label>العملة</label><select id="wsCurrency" class="select">' + CURRENCIES.map(function (c) { return '<option value="' + esc(c.code) + '"' + (c.code === ws.currency ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="field"><label>السنة المالية</label><input id="wsYear" type="number" min="2000" max="2100" class="input num" value="' + esc(ws.fiscalYear) + '" /></div>' +
+      '</div><div style="display:flex;justify-content:flex-end"><button type="submit" class="btn btn-navy">حفظ الإعدادات</button></div></form></div>';
+  }
+  window.downloadJsonBackup = function () {
+    var payload = {
+      version: 1, appName: 'BitarTexWarehouse', exportedAt: new Date().toISOString(),
+      workspace: { companyName: state.db.workspace.companyName, currency: state.db.workspace.currency, fiscalYear: state.db.workspace.fiscalYear },
+      fabrics: state.db.fabrics, fabricColors: state.db.fabricColors,
+      invoices: state.db.invoices, invoiceItems: state.db.invoiceItems
+    };
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a'); a.href = url; a.download = 'bitartex_backup_' + todayStr() + '.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    toast('تم تنزيل النسخة الاحتياطية JSON بنجاح.');
+  };
+  window.exportCatalogCsv = function () {
+    var fm = {}; state.db.fabrics.forEach(function (f) { fm[f.id] = f; });
+    exportCsv('bitartex_catalog_' + todayStr() + '.csv',
+      ['رمز الصنف','الصنف','الفئة','اللون','رمز اللون','الكود اللوني','تكلفة الكيلو','سعر البيع'],
+      state.db.fabricColors.map(function (c) { var f = fm[c.fabricId]; return [f ? f.code : '', f ? f.name : '', f ? f.category : '', c.colorName, c.colorCode, c.hex, c.costPerKg, c.salePricePerKg]; }));
+  };
+  window.handleBackupFile = function (e) {
+    var file = e.target.files && e.target.files[0]; if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var p = JSON.parse(String(reader.result));
+        if (!p || !Array.isArray(p.fabrics) || !Array.isArray(p.fabricColors) || !Array.isArray(p.invoices) || !Array.isArray(p.invoiceItems)) {
+          toast('ملف النسخة الاحتياطية غير صالح.', 'err'); return;
+        }
+        window._pendingBackup = p;
+        showModal('<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal" style="max-width:420px"><div class="modal-head"><strong>تأكيد استعادة النسخة الاحتياطية</strong></div><div class="modal-body" style="font-size:13.5px"><p>سيتم استبدال بيانات المخزن الحالية بالمحتوى التالي:</p><div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px"><div>الأصناف: <strong class="num">' + p.fabrics.length + '</strong></div><div>الألوان: <strong class="num">' + p.fabricColors.length + '</strong></div><div>الفواتير: <strong class="num">' + p.invoices.length + '</strong></div><div>البنود: <strong class="num">' + p.invoiceItems.length + '</strong></div></div></div><div class="modal-foot"><button class="btn btn-outline" onclick="closeModal()">إلغاء</button><button class="btn btn-teal" onclick="applyRestoreBackup()">تأكيد واستعادة</button></div></div></div>');
+      } catch (err) { toast('تعذّر قراءة ملف JSON.', 'err'); }
+    };
+    reader.readAsText(file, 'utf-8');
+    e.target.value = '';
+  };
+  window.applyRestoreBackup = function () {
+    var p = window._pendingBackup; if (!p) return;
+    state.db = {
+      version: 1,
+      workspace: Object.assign({}, state.db.workspace, p.workspace || {}),
+      fabrics: p.fabrics, fabricColors: p.fabricColors, invoices: p.invoices, invoiceItems: p.invoiceItems
+    };
+    saveDb(); window._pendingBackup = null; closeModal(); toast('تمت استعادة النسخة الاحتياطية بنجاح.'); render();
+  };
+  window.confirmResetDb = function () {
+    showModal('<div class="modal-backdrop" onclick="if(event.target===this)closeModal()"><div class="modal narrow" style="max-width:390px"><div class="modal-head"><strong>تأكيد مسح البيانات</strong></div><div class="modal-body" style="font-size:14px">هل أنت متأكد من مسح جميع الأصناف والألوان والفواتير المحلية؟ يُنصح بتنزيل نسخة احتياطية JSON أولاً.</div><div class="modal-foot"><button class="btn btn-outline" onclick="closeModal()">إلغاء</button><button class="btn btn-rose" onclick="doResetDb()">نعم، مسح الكل</button></div></div></div>');
+  };
+  window.doResetDb = function () {
+    state.db.fabrics = []; state.db.fabricColors = []; state.db.invoices = []; state.db.invoiceItems = [];
+    saveDb(); closeModal(); toast('تم مسح جميع البيانات المحلية.'); render();
+  };
+  window.saveSettingsForm = function (e) {
+    e.preventDefault();
+    state.db.workspace.companyName = document.getElementById('wsCompany').value.trim() || 'بيطار تكس لتجارة الأقمشة';
+    state.db.workspace.displayName = document.getElementById('wsUser').value.trim() || 'أمين المستودع';
+    state.db.workspace.currency = document.getElementById('wsCurrency').value || '$';
+    state.db.workspace.fiscalYear = Math.min(2100, Math.max(2000, parseInt(document.getElementById('wsYear').value, 10) || new Date().getFullYear()));
+    saveDb(); toast('تم حفظ إعدادات الشركة والعملة.'); render();
+  };
+
+  /* ---- PAGE 11: Calculator ---- */
+  function viewCalculator() {
+    var keys = ['C','(',')','÷','7','8','9','×','4','5','6','-','1','2','3','+','0','.','%','='];
+    var totCost = round2((parseFloat(state.fcWeight) || 0) * (parseFloat(state.fcPrice) || 0));
+    var avgRoll = (parseFloat(state.fcRolls) || 0) > 0 ? round2((parseFloat(state.fcWeight) || 0) / (parseFloat(state.fcRolls) || 1)) : 0;
+    var sugSale = round2((parseFloat(state.fcCost) || 0) * (1 + (parseFloat(state.fcMargin) || 0) / 100));
+    var profitKg = round2(sugSale - (parseFloat(state.fcCost) || 0));
+
+    return '<div class="stack">' +
+      '<div class="page-header"><div><h1 class="page-title">الآلة الحاسبة وحاسبات الأقمشة</h1><p class="page-sub">تدعم لوحة المفاتيح مع ذاكرة وسجل للعمليات وحاسبات سريعة لتجارة الأقمشة.</p></div></div>' +
+      '<div class="grid-5-7">' +
+      '<div class="card">' +
+      '<div class="calc-screen">' +
+      '<div style="display:flex;justify-content:space-between;font-size:12px;color:rgba(255,255,255,0.75);margin-bottom:6px"><span>الذاكرة: <strong class="num" style="color:#fcd34d">' + state.calcMemory + '</strong></span><button style="color:#fff" onclick="copyText(\'' + esc(state.calcDisplay) + '\')">نسخ النتيجة</button></div>' +
+      '<div class="calc-expr">' + esc(state.calcExpr || ' ') + '</div>' +
+      '<div class="calc-display">' + esc(state.calcDisplay) + '</div></div>' +
+      '<div class="calc-mem">' +
+      '<button onclick="calcMem(\'MC\')">MC</button><button onclick="calcMem(\'MR\')">MR</button>' +
+      '<button style="color:#0f766e" onclick="calcMem(\'M+\')">M+</button><button style="color:#be123c" onclick="calcMem(\'M-\')">M-</button>' +
+      '<button onclick="calcPress(\'BS\')">⌫</button></div>' +
+      '<div class="calc-grid">' + keys.map(function (k) {
+        var cls = k === '=' ? 'eq' : (k === 'C' ? 'clr' : (['÷','×','-','+','%'].indexOf(k) >= 0 ? 'op' : ''));
+        return '<button class="calc-key ' + cls + '" onclick="calcPress(\'' + k + '\')">' + k + '</button>';
+      }).join('') + '</div></div>' +
+
+      '<div class="stack">' +
+      '<div class="card card-pad stack"><div class="card-title">حاسبة الأوزان والأثواب السريعة</div>' +
+      '<div class="grid-3">' +
+      '<div class="field"><label>الوزن الكلي (كغ)</label><input type="number" step="0.01" class="input num" value="' + esc(state.fcWeight) + '" oninput="state.fcWeight=this.value;refreshFabricCalcs()" placeholder="150" /></div>' +
+      '<div class="field"><label>سعر الكيلو (' + esc(state.db.workspace.currency) + ')</label><input type="number" step="0.01" class="input num" value="' + esc(state.fcPrice) + '" oninput="state.fcPrice=this.value;refreshFabricCalcs()" placeholder="8.5" /></div>' +
+      '<div class="field"><label>عدد الأثواب</label><input type="number" step="1" class="input num" value="' + esc(state.fcRolls) + '" oninput="state.fcRolls=this.value;refreshFabricCalcs()" placeholder="6" /></div></div>' +
+      '<div class="grid-2">' +
+      '<div style="background:#eef2ff;border-radius:12px;padding:14px"><div class="kpi-label text-indigo">إجمالي القيمة المالية</div><div id="fcTotCost" class="kpi-value num" style="color:#1b2559">' + fmtMoney(totCost) + '</div></div>' +
+      '<div style="background:#f0fdfa;border-radius:12px;padding:14px"><div class="kpi-label text-teal">متوسط وزن الثوب الواحد</div><div id="fcAvgRoll" class="kpi-value num text-teal">' + fmtNum(avgRoll) + ' كغ</div></div></div></div>' +
+
+      '<div class="card card-pad stack"><div class="card-title">حاسبة هامش الربح وسعر البيع</div>' +
+      '<div class="grid-2">' +
+      '<div class="field"><label>تكلفة الكيلو (' + esc(state.db.workspace.currency) + ')</label><input type="number" step="0.01" class="input num" value="' + esc(state.fcCost) + '" oninput="state.fcCost=this.value;refreshFabricCalcs()" placeholder="10" /></div>' +
+      '<div class="field"><label>نسبة الربح المطلوبة (%)</label><input type="number" step="0.5" class="input num" value="' + esc(state.fcMargin) + '" oninput="state.fcMargin=this.value;refreshFabricCalcs()" /></div></div>' +
+      '<div style="background:#fffbeb;border-radius:12px;padding:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px">' +
+      '<div><div class="kpi-label text-amber">سعر البيع المقترح للكيلو</div><div id="fcSugSale" class="kpi-value num" style="color:#78350f">' + fmtMoney(sugSale) + '</div></div>' +
+      '<div><div class="kpi-label text-amber">صافي الربح للكيلو</div><div id="fcProfitKg" class="kpi-value num text-teal">' + fmtMoney(profitKg) + '</div></div></div></div>' +
+
+      '<div class="card card-pad"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div class="card-title">سجل العمليات الأخيرة</div>' + (state.calcHistory.length ? '<button class="btn btn-outline btn-sm" onclick="state.calcHistory=[];render()">مسح السجل</button>' : '') + '</div>' +
+      (state.calcHistory.length === 0 ? '<div class="page-sub">ستظهر هنا العمليات الحسابية الأخيرة.</div>' :
+        state.calcHistory.map(function (h) {
+          return '<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #f1f5f9;font-size:13.5px"><button class="num text-muted" onclick="state.calcExpr=\'' + esc(h.res) + '\';state.calcDisplay=\'' + esc(h.res) + '\';render()">' + esc(h.expr) + '</button><strong class="num">= ' + esc(h.res) + '</strong></div>';
+        }).join('')) + '</div></div></div></div>';
+  }
+  window.calcPress = function (k) {
+    if (k === 'C') { state.calcExpr = ''; state.calcDisplay = '0'; }
+    else if (k === 'BS') { state.calcExpr = state.calcExpr.slice(0, -1); }
+    else if (k === '=') {
+      if (!state.calcExpr.trim()) return;
+      var r = evalCalc(state.calcExpr);
+      state.calcDisplay = r;
+      if (r !== 'خطأ') {
+        state.calcHistory.unshift({ expr: state.calcExpr, res: r });
+        if (state.calcHistory.length > 10) state.calcHistory.pop();
+        state.calcExpr = r;
+      }
+    } else { state.calcExpr += k; }
+    render();
+  };
+  window.calcMem = function (op) {
+    var cur = parseFloat(state.calcDisplay) || 0;
+    if (op === 'MC') state.calcMemory = 0;
+    else if (op === 'MR') state.calcExpr += String(state.calcMemory);
+    else if (op === 'M+') state.calcMemory = round2(state.calcMemory + cur);
+    else if (op === 'M-') state.calcMemory = round2(state.calcMemory - cur);
+    render();
+  };
+  window.refreshFabricCalcs = function () {
+    var w = parseFloat(state.fcWeight) || 0, p = parseFloat(state.fcPrice) || 0, r = parseFloat(state.fcRolls) || 0;
+    var c = parseFloat(state.fcCost) || 0, m = parseFloat(state.fcMargin) || 0;
+    var sug = round2(c * (1 + m / 100));
+    document.getElementById('fcTotCost').textContent = fmtMoney(round2(w * p));
+    document.getElementById('fcAvgRoll').textContent = fmtNum(r > 0 ? round2(w / r) : 0) + ' كغ';
+    document.getElementById('fcSugSale').textContent = fmtMoney(sug);
+    document.getElementById('fcProfitKg').textContent = fmtMoney(round2(sug - c));
+  };
+
+  /* ---- Global Keyboard for Calculator Page ---- */
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { closeModal(); return; }
+    if (state.page !== 'calculator') return;
+    var tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (/^[0-9.()+\-%]$/.test(e.key)) calcPress(e.key);
+    else if (e.key === '*') calcPress('×');
+    else if (e.key === '/') { e.preventDefault(); calcPress('÷'); }
+    else if (e.key === 'Enter' || e.key === '=') { e.preventDefault(); calcPress('='); }
+    else if (e.key === 'Backspace') calcPress('BS');
+  });
+
+  /* ---- Main Render ---- */
+  function render() {
+    renderNav();
+    var el = document.getElementById('mainContent');
+    if (state.page === 'dashboard') el.innerHTML = viewDashboard();
+    else if (state.page === 'catalog') el.innerHTML = viewCatalog();
+    else if (state.page === 'opening' || state.page === 'purchases' || state.page === 'sales') {
+      el.innerHTML = viewInvoices(state.page === 'opening' ? 'opening' : state.page === 'purchases' ? 'purchase' : 'sale');
+    }
+    else if (state.page === 'inventory') el.innerHTML = viewInventory();
+    else if (state.page === 'valuation') el.innerHTML = viewValuation();
+    else if (state.page === 'ledger') el.innerHTML = viewLedger();
+    else if (state.page === 'reports') el.innerHTML = viewReports();
+    else if (state.page === 'backup') el.innerHTML = viewBackup();
+    else el.innerHTML = viewCalculator();
+    updateClock();
+  }
+
+  window.state = state;
+  window.render = render;
+
+  render();
+  setInterval(updateClock, 1000);
+})();
+</script>
+</body>
+</html>

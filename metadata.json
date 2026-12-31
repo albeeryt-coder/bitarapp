@@ -1,0 +1,6 @@
+{
+  "name": "بيطار تكس - إدارة مخزون الأقمشة",
+  "description": "نظام متكامل لإدارة جرد المخازن وفواتير الرصيد الافتتاحي والمشتريات والمبيعات وتكلفة الأقمشة لشركة بيطار تكس لتجارة الأقمشة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
